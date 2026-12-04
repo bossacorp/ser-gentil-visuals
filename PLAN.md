@@ -63,7 +63,7 @@ TEMPO (opcional v1.1)  Ableton Link desde el Live de audio → pulso y flashes c
   activar **Ableton Link** en el Live que dispara el audio (misma red que la MacBook) para que el pulso
   visual quede en tempo sin pistas MIDI. Requiere probarlo en ensayo.
 
-## 4. Mapa LPD8 (v0.1, igual para todas las canciones — detalle en docs/operacion.md)
+## 4. Mapa LPD8 (v0.1 — reemplazado en v0.2 por dos bancos: ver docs/operacion.md)
 
 | Control | Función | Tipo |
 |---|---|---|
@@ -86,6 +86,13 @@ TEMPO (opcional v1.1)  Ableton Link desde el Live de audio → pulso y flashes c
 
 Notas: las perillas del LPD8 son absolutas → el patch usa *soft-takeover* (no salta al cambiar de canción).
 Bluetooth agrega latencia: en función, **USB**. CC/notas reales se verifican con el monitor MIDI del patch.
+
+## 4b. v0.2 (3 dic) — retroalimentación del artista
+
+Propuesta en `docs/propuesta_v0.2.md`. **Fase 1 implementada** (sin validar en Max): LPD8 en dos bancos
+(A escena · B viaje), virar/separar/mover figuras, 5 efectos por shader con perilla Viaje, paletas de marca por
+función, logo y cortinilla, suavizado general, interfaz nueva. Fase 2 pendiente: stickers, sello serigrafía,
+fondo extendido, guion con el artista, Ableton Link. Validación: `docs/validacion_v0.2.md`.
 
 ## 5. Cronograma (≈15 días)
 

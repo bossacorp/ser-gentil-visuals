@@ -1,17 +1,19 @@
 {
- "_nota": "Paletas alternas, iguales para todas las canciones (homologado). Colores RGB 0–1 por tinta. 'tono' multiplica las capas de escena (que ya traen color) para acercarlas a la paleta. Pad 8 elige la siguiente paleta; perilla 7 mezcla original → elegida.",
- "alternas": [
-  {"nombre": "dub_noche",
-   "tintas": {"papel": [0.04, 0.06, 0.12], "crema": [0.56, 0.83, 1.0], "vino": [0.17, 0.24, 0.62], "gris": [0.11, 0.29, 0.37], "linea": [0.92, 0.96, 1.0]},
-   "tono": [0.6, 0.72, 1.0]},
-  {"nombre": "fuego",
-   "tintas": {"papel": [0.11, 0.02, 0.01], "crema": [1.0, 0.76, 0.24], "vino": [0.82, 0.22, 0.12], "gris": [0.48, 0.11, 0.07], "linea": [0.08, 0.01, 0.0]},
-   "tono": [1.0, 0.72, 0.5]},
-  {"nombre": "raices",
-   "tintas": {"papel": [0.05, 0.05, 0.05], "crema": [0.99, 0.82, 0.09], "vino": [0.81, 0.07, 0.15], "gris": [0.0, 0.61, 0.23], "linea": [0.05, 0.05, 0.05]},
-   "tono": [1.0, 0.9, 0.7]},
-  {"nombre": "negativo",
-   "tintas": {"papel": [0.08, 0.08, 0.08], "crema": [0.16, 0.25, 0.44], "vino": [0.47, 0.65, 0.68], "gris": [0.56, 0.52, 0.54], "linea": [0.79, 0.79, 0.79]},
-   "tono": [0.85, 0.9, 1.0]}
+ "_nota": "Paletas por FUNCIÓN, iguales para todas las canciones (homologado). Roles: papel (fondo de impresión), luz (tinta clara: crema), masa (tinta dominante de la canción), segunda (la otra tinta de color), linea (contorno). tools/motor_config.py decide qué tinta de cada canción cumple cada rol. Pad A8 = siguiente paleta de la familia · Pad B8 = siguiente familia · K7 (banco A) = mezcla original → paleta. Colores en hex.",
+ "familias": [
+  {"nombre": "Reggae", "paletas": [
+   {"nombre": "Raíz",       "roles": {"papel": "#0d0d0d", "luz": "#fec515", "masa": "#034e00", "segunda": "#eb542b", "linea": "#0d0d0d"}},
+   {"nombre": "Fuego raíz", "roles": {"papel": "#120400", "luz": "#fec515", "masa": "#eb542b", "segunda": "#034e00", "linea": "#1a0700"}},
+   {"nombre": "Oro",        "roles": {"papel": "#1b1300", "luz": "#fff4cf", "masa": "#fec515", "segunda": "#eb542b", "linea": "#034e00"}}
+  ]},
+  {"nombre": "Pop Ser Gentil", "paletas": [
+   {"nombre": "Gentil rosa",   "roles": {"papel": "#202020", "luz": "#fec515", "masa": "#fe99fc", "segunda": "#eb542b", "linea": "#202020"}},
+   {"nombre": "Rosa en verde", "roles": {"papel": "#011a00", "luz": "#fe99fc", "masa": "#034e00", "segunda": "#eb542b", "linea": "#000000"}}
+  ]},
+  {"nombre": "Compatibles", "paletas": [
+   {"nombre": "Dub índigo",   "roles": {"papel": "#0a0f1f", "luz": "#8fd3ff", "masa": "#2c3e9e", "segunda": "#1d4a5e", "linea": "#eaf4ff"}},
+   {"nombre": "Atardecer",    "roles": {"papel": "#1d0f22", "luz": "#ffd38a", "masa": "#b3532f", "segunda": "#5b3a6b", "linea": "#2a1633"}},
+   {"nombre": "Mar turquesa", "roles": {"papel": "#0b1d22", "luz": "#f2e3b3", "masa": "#1f6f78", "segunda": "#c4563c", "linea": "#0f2a33"}}
+  ]}
  ]
 }

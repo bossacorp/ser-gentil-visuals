@@ -1,81 +1,107 @@
 /*
- * motor.js — motor de visuales de Ser Gentil (objeto [js motor.js] en ser_gentil_motor.maxpat)
+ * motor.js v0.2 — motor de visuales de Ser Gentil (objeto [js motor.js] en ser_gentil_motor.maxpat)
  * JavaScript clásico de Max (ES5): funciona en Max 8 y Max 9.
  *
  * Lee (rutas relativas a la raíz del repo, calculada desde la ubicación del patch):
- *   patches/canciones.json   capas de cada canción, movimientos, pivotes, colores (tools/motor_config.py)
- *   patches/paletas.json     paletas alternas (iguales para todas las canciones)
- *   patches/lpd8_map.json    qué nota/CC manda cada pad/perilla (se reescribe con "aprender")
+ *   patches/canciones.json   capas, movimientos, pivotes, roles de tinta, guion, logo (tools/motor_config.py)
+ *   patches/paletas.json     familias de paletas por función (papel, luz, masa, segunda, linea)
+ *   patches/lpd8_map.json    nota/CC de pads A, pads B y perillas (se reescribe con "aprender")
+ *
+ * LPD8 en DOS BANCOS (botón BANK del LPD8: verde = A, rojo = B). El banco activo es el del último pad
+ * tocado; las perillas cambian de función con el banco (con "tomar" para que no salten).
+ *   A · ESCENA   pads: 1 Negro · 2 Segura · 3 Golpe · 4 Aislar · 5 Tintas · 6 Registro · 7 Tap · 8 Paleta
+ *                perillas: Encuadre · Deriva · Figuras · Destellos · Mecer · Eco · Paleta · Master
+ *   B · VIAJE    pads: 1 Negro · 2 Segura · 3 Caleidoscopio · 4 Ondas · 5 Arcoíris · 6 Túnel · 7 Logo · 8 Familia
+ *                (3 y 4 juntos = Prisma)
+ *                perillas: Virar · Separar · Figuras ↔ · Figuras ↕ · Viaje · Velocidad · Tono · Master
+ *   Negro, Segura y Master son iguales en ambos bancos.
  *
  * Mensajes que recibe:
- *   init                      (re)carga configuración y la primera canción (loadbang)
- *   bang                      un cuadro de animación (qmetro)
- *   note <tono> <vel> <canal> / cc <valor> <num> <canal>   MIDI del LPD8
- *   dial <k> <0-1>            perilla movida con el mouse en la interfaz
- *   uipad <k>                 pad clicado con el mouse en la interfaz
- *   cancion <i>               elegir canción (menú)
- *   key <ascii>               teclado: 1-5 canción, 0 negro, espacio flash, t tap, f pantalla completa
- *   aprender                  modo aprender LPD8 (8 pads y 8 perillas, en orden)
- *   raiz <ruta>               fija a mano la raíz del repo (si el patch no está guardado en patches/)
+ *   init · bang (cuadro) · note <tono> <vel> <canal> · cc <valor> <num> <canal>
+ *   dial <A|B> <k> <0-1> · uipad <A|B> <k> · cancion <i> · key <ascii> · cortauto <0|1>
+ *   cortinilla · aprender · raiz <ruta>
  *
  * Salidas:
- *   0–7   capas de escena  ("m ..." → jit.matrix, "v ..." → jit.gl.videoplane, vía [route m v])
- *   8–12  capas de tintas  (igual)
- *   13    plano de eco (feedback)   14 plano de flash   15 plano negro
- *   16    interfaz: dial/status/menu/led      17 jit.world (fullscreen)
- *   18–19 barras negras izquierda/derecha (marco del arte cuadrado en salida 16:9)
+ *   0–7 capas de escena · 8–12 tintas   ("m ..." → jit.matrix, "v ..." → jit.gl.videoplane, vía [route m v])
+ *   13 eco (feedback) · 14 flash · 15 negro · 16 interfaz · 17 jit.world · 18–19 marco izq./der.
+ *   20 logo línea · 21 logo relleno ([route m v]) · 22 fondo de cortinilla · 23 shader (param ...)
+ *
+ * Geometría: las capas usan @transform_reset 1 (alto de la ventana = −1..1, ancho = ±aspecto),
+ * la misma convención que funcionó en The Hub. BASE = 1 → el arte llena exacto el alto.
  */
 
 autowatch = 1;
 inlets = 1;
-outlets = 20;
+outlets = 24;
 
 var N_ESC = 8, N_TIN = 5;
 var O_ECO = 13, O_FLASH = 14, O_NEGRO = 15, O_UI = 16, O_WORLD = 17, O_MARCO_I = 18, O_MARCO_D = 19;
+var O_LOGO_L = 20, O_LOGO_R = 21, O_CORT = 22, O_FX = 23;
 
-// Geometría: cámara por defecto de jit.world (perspectiva 45°, en z=2) → la mitad de la altura
-// visible en z=0 es 2·tan(22.5°) = 0.8284. Un plano con escala 0.8284 llena exacto el alto.
-var BASE = 0.8284;
+var BASE = 1.0;
 var ASPECTO = 1920 / 1080;
+var TAU = 0.3;        // suavizado de perillas (s): ~0.8 s hasta llegar (lección de The Hub)
+var FADE_FX = 1.0;    // los efectos entran y salen en 1 s
+var COMBO_S = 0.25;   // ventana para "pads 3 y 4 juntos" = Prisma
 
-var PERILLAS = ["Encuadre", "Deriva", "Figuras", "Destellos", "Mecer", "Eco dub", "Paleta", "Master"];
-var DEFAULTS = [0.0, 0.3, 0.35, 0.3, 0.3, 0.0, 0.0, 1.0];
-var PADS = ["Negro", "Escena segura", "Flash", "Aislar figuras", "Modo tintas", "Mal registro", "Tap tempo", "Sig. paleta"];
+var PERILLAS = {
+    A: ["Encuadre", "Deriva", "Figuras", "Destellos", "Mecer", "Eco dub", "Paleta", "Master"],
+    B: ["Virar", "Separar", "Figuras ↔", "Figuras ↕", "Viaje", "Velocidad", "Tono", "Master"]
+};
+var DEF = {A: [0.0, 0.3, 0.35, 0.3, 0.3, 0.0, 0.0, 1.0], B: [0.5, 0.0, 0.5, 0.5, 0.0, 0.5, 0.0, 1.0]};
+var PADS = {
+    A: ["Negro", "Segura", "Golpe", "Aislar", "Tintas", "Registro", "Tap", "Paleta"],
+    B: ["Negro", "Segura", "Caleidoscopio", "Ondas", "Arcoíris", "Túnel", "Logo", "Familia"]
+};
+var FX = ["ondas", "caleido", "prisma", "arcoiris", "tunel"];
+var FX_NOMBRE = {ondas: "Ondas", caleido: "Caleidoscopio", prisma: "Prisma", arcoiris: "Arcoíris", tunel: "Túnel"};
+// combinaciones de los stickers de Ser Gentil (fondo, relleno), en el orden de AllLogos.mov
+var COMBOS = [["#034e00", "#fec515"], ["#fec515", "#fe99fc"], ["#034e00", "#fe99fc"], ["#eb542b", "#fec515"],
+              ["#eb542b", "#fe99fc"], ["#202020", "#fe99fc"], ["#202020", "#fec515"], ["#202020", "#eb542b"],
+              ["#eb542b", "#034e00"]];
+var ORO = "#fec515";
 
 var RAIZ = null;
 var CANCIONES = [];
-var PALETAS = [];
+var FAMILIAS = [];
+var LOGO = null;
 var MAPA = null;
 
-var P = [];          // perillas: {v: valor suavizado, t: objetivo, pegado: bool, ultimo: número|null}
-var actual = -1;     // canción cargada
-var estado = null;   // estado de animación (ver reiniciarEstado)
-var cache = {};      // últimos mensajes enviados por salida (evita repetir)
-var aprender = null; // {paso, usados}
+var P = {A: [], B: []};   // perillas por banco: {v, t, pegado, ultimo}; B[7] es el mismo objeto que A[7]
+var actual = -1;
+var estado = null;
+var cache = {};
+var aprender = null;
 var reloj0 = (new Date()).getTime();
 var tPrev = 0;
 
 // ---------------------------------------------------------------- utilidades
 function ahora() { return ((new Date()).getTime() - reloj0) / 1000; }
 function lerp(a, b, x) { return a + (b - a) * x; }
+function lerp3(a, b, x) { return [lerp(a[0], b[0], x), lerp(a[1], b[1], x), lerp(a[2], b[2], x)]; }
 function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
-function ruido(x) { // ruido suave −1..1 (suma de senos con frecuencias irracionales)
-    return (Math.sin(x) + 0.6 * Math.sin(x * 1.618 + 1.3) + 0.3 * Math.sin(x * 2.718 + 0.7)) / 1.9;
-}
+function suave(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+function ruido(x) { return (Math.sin(x) + 0.6 * Math.sin(x * 1.618 + 1.3) + 0.3 * Math.sin(x * 2.718 + 0.7)) / 1.9; }
 function r4(x) { return Math.round(x * 10000) / 10000; }
+function r2(x) { return Math.round(x * 100) / 100; }
+function hex(h) { return [parseInt(h.substr(1, 2), 16) / 255, parseInt(h.substr(3, 2), 16) / 255, parseInt(h.substr(5, 2), 16) / 255]; }
+function acerca(v, obj, dt, tau) { return v + (obj - v) * (1 - Math.exp(-dt / tau)); }
 
+// mensajes cuyo 2.º elemento es parte de la identidad (atributo, índice de perilla/pad/muestra)
+var CON_INDICE = {v: 1, m: 1, param: 1, dialA: 1, dialB: 1, ledA: 1, ledB: 1, swatch: 1};
+function claveDe(o, partes) { return o + ":" + partes[0] + (CON_INDICE[partes[0]] ? ":" + partes[1] : ""); }
 function enviar(o, partes) {
-    // envía solo si cambió respecto del último mensaje con la misma clave (salida + selector)
-    var clave = o + ":" + partes[0] + (partes[0] === "v" || partes[0] === "m" ? ":" + partes[1] : "");
+    // envía solo si cambió respecto del último mensaje con la misma clave
+    var clave = claveDe(o, partes);
     var txt = partes.join(" ");
     if (cache[clave] === txt) return;
     cache[clave] = txt;
     outlet(o, partes);
 }
-function forzar(o, partes) { cache[o + ":" + partes[0] + ":" + partes[1]] = null; outlet(o, partes); }
-
-function ui() { outlet(O_UI, Array.prototype.slice.call(arguments)); }
-function status(txt) { ui("status", txt); }
+function forzar(o, partes) { cache[claveDe(o, partes)] = null; outlet(o, partes); }
+function ui() { enviar(O_UI, Array.prototype.slice.call(arguments)); }
+function uiForzar() { outlet(O_UI, Array.prototype.slice.call(arguments)); }
+function status(txt) { uiForzar("status", txt); }
 
 function leerTexto(ruta) {
     var f = new File(ruta, "read");
@@ -103,65 +129,108 @@ function escribirTexto(rel, texto) {
     return true;
 }
 
-// ---------------------------------------------------------------- inicio
+// ---------------------------------------------------------------- estado inicial
 // OJO: al cargar el script Max aún no ha creado las salidas del objeto [js]; cualquier outlet()
-// en código de nivel superior da "bad outlet index". Aquí solo se prepara el estado; la interfaz
-// se sincroniza en init() (loadbang).
+// en código de nivel superior da "bad outlet index". Aquí solo se prepara el estado.
+function nuevaPerilla(v) { return {v: v, t: v, pegado: false, ultimo: null}; }
 function reiniciarPerillas() {
-    for (var k = 0; k < 8; k++) {
-        var v = (P[k] && P[k].v !== undefined) ? P[k].v : DEFAULTS[k];
-        P[k] = {v: v, t: DEFAULTS[k], pegado: false, ultimo: null};
+    var k;
+    for (k = 0; k < 8; k++) {
+        if (!P.A[k]) P.A[k] = nuevaPerilla(DEF.A[k]);
+        if (k < 7 && !P.B[k]) P.B[k] = nuevaPerilla(DEF.B[k]);
+    }
+    P.B[7] = P.A[7];   // Master compartido
+    for (k = 0; k < 8; k++) {
+        P.A[k].t = DEF.A[k]; P.A[k].pegado = false; P.A[k].ultimo = null;
+        if (k < 7) { P.B[k].t = DEF.B[k]; P.B[k].pegado = false; P.B[k].ultimo = null; }
     }
 }
 reiniciarPerillas();
 
-function sincronizarDiales() {
-    for (var k = 0; k < 8; k++) ui("dial", k, r4(P[k].t));
-}
-
 function reiniciarEstado() {
     estado = {
+        banco: "A",
         negro: false, negroA: 0,
         tintas: false, tm: 0,
         aislar: false, aisA: 0, aislarHasta: 0,
         flashA: 0,
         registro: 0, rr: [],
-        paleta: 0,
+        fam: 0, pal: 0,
         bpm: 76, beat0: 0, taps: [],
         cambio: null, cambioA: 1,
         giro: [0, 0, 0, 0, 0, 0, 0, 0],
-        pantalla: 0
+        pantalla: 0,
+        fx: {}, combo: null, giroK: 0, tiempoFx: 0, tunelRot: 0,
+        logo: {on: false, a: 0, t0: 0},
+        cort: {manual: false, auto: false, a: 0}, cortAuto: true
     };
     for (var j = 0; j < N_TIN; j++) estado.rr.push([0, 0]);
+    for (var i = 0; i < FX.length; i++) estado.fx[FX[i]] = {on: false, a: 0};
 }
 reiniciarEstado();
+
+function sincronizarUI() {
+    for (var k = 0; k < 8; k++) { ui("dialA", k, r4(P.A[k].t)); ui("dialB", k, r4(P.B[k].t)); }
+    mostrarBanco();
+    mostrarPaleta();
+    mostrarEfectos();
+    ui("cortauto", estado.cortAuto ? 1 : 0);
+}
 
 function init() {
     if (RAIZ === null) {
         var fp = this.patcher ? this.patcher.filepath : "";
         if (!fp) { status("Guarda el patch dentro de patches/ del repo o manda 'raiz <ruta>'."); return; }
-        var d = fp.substring(0, fp.lastIndexOf("/"));      // .../patches
-        RAIZ = d.substring(0, d.lastIndexOf("/"));          // raíz del repo
+        var d = fp.substring(0, fp.lastIndexOf("/"));
+        RAIZ = d.substring(0, d.lastIndexOf("/"));
     }
     var c = leerJSON("patches/canciones.json");
     var p = leerJSON("patches/paletas.json");
     var m = leerJSON("patches/lpd8_map.json");
     if (!c) { status("Falta patches/canciones.json (corre tools/motor_config.py)"); return; }
     CANCIONES = c.canciones;
-    PALETAS = p ? p.alternas : [];
+    LOGO = c.logo || null;
+    FAMILIAS = [];
+    if (p && p.familias) {
+        for (var f = 0; f < p.familias.length; f++) {
+            var fam = {nombre: p.familias[f].nombre, paletas: []};
+            for (var q = 0; q < p.familias[f].paletas.length; q++) {
+                var pp = p.familias[f].paletas[q], roles = {};
+                for (var r in pp.roles) roles[r] = hex(pp.roles[r]);
+                fam.paletas.push({nombre: pp.nombre, roles: roles, tono: tonoDe(roles)});
+            }
+            FAMILIAS.push(fam);
+        }
+    }
     MAPA = m;
-    ui("menu", "clear");
-    for (var i = 0; i < CANCIONES.length; i++) ui("menu", "append", (i + 1) + ". " + CANCIONES[i].titulo);
-    sincronizarDiales();
+    if (MAPA && !MAPA.pads_b && MAPA.pads) {   // banco B por defecto: notas del A + 8 (medido en The Hub)
+        MAPA.pads_b = [];
+        for (var k = 0; k < 8; k++) MAPA.pads_b.push({tipo: MAPA.pads[k].tipo, num: MAPA.pads[k].num + 8, canal: MAPA.pads[k].canal});
+    }
     cache = {};
+    uiForzar("menu", "clear");
+    for (var i = 0; i < CANCIONES.length; i++) uiForzar("menu", "append", (i + 1) + ". " + CANCIONES[i].titulo);
+    if (LOGO) {
+        forzar(O_LOGO_L, ["m", "importmovie", RAIZ + "/" + LOGO.linea]); forzar(O_LOGO_L, ["m", "bang"]);
+        forzar(O_LOGO_R, ["m", "importmovie", RAIZ + "/" + LOGO.relleno]); forzar(O_LOGO_R, ["m", "bang"]);
+    }
     actual = -1;
     estado.cambio = null;
     estado.cambioA = 1;
     cargar(0);
-    post("motor.js: raíz " + RAIZ + " · " + CANCIONES.length + " canciones · " + PALETAS.length + " paletas\n");
+    sincronizarUI();
+    post("motor.js v0.2: raíz " + RAIZ + " · " + CANCIONES.length + " canciones · " + FAMILIAS.length + " familias de paletas" +
+         (LOGO ? " · logo" : " · SIN logo") + "\n");
 }
 
 function raiz(ruta) { RAIZ = ruta.replace(/\/$/, ""); init(); }
+
+function tonoDe(roles) {
+    // tono para entonar las capas de escena (que ya traen color): mezcla de luz y masa, sin oscurecer de más
+    var c = [0, 1, 2].map(function (i) { return 0.5 * roles.luz[i] + 0.5 * roles.masa[i]; });
+    var mx = Math.max(c[0], c[1], c[2], 0.001);
+    return c.map(function (v) { return 0.35 + 0.65 * v / mx; });
+}
 
 // ---------------------------------------------------------------- canciones
 function cargar(i) {
@@ -185,63 +254,109 @@ function cargar(i) {
         }
     }
     actual = i;
-    ui("menu", "set", i);
+    uiForzar("menu", "set", i);
+    uiForzar("titulo", (i + 1) + ". " + s.titulo);
+    uiForzar("guion", s.guion || "");
     informar();
 }
 
 function cancion(i) {
     i = Math.floor(i);
     if (i < 0 || i >= CANCIONES.length || i === actual) return;
-    estado.cambio = {etapa: "sale", a: i};
+    estado.cambio = {etapa: "sale", a: i, t: 0};
 }
 
-// ---------------------------------------------------------------- perillas y pads
-function perilla(k, val, desdeMidi) {
-    var p = P[k];
+function cortauto(v) { estado.cortAuto = v ? true : false; }
+function cortinilla() { estado.cort.manual = !estado.cort.manual; informar(); }
+
+// ---------------------------------------------------------------- bancos, perillas y pads
+function cambiarBanco(b) {
+    if (b === estado.banco) return;
+    estado.banco = b;
+    for (var k = 0; k < 7; k++) { P[b][k].pegado = false; P[b][k].ultimo = null; }
+    mostrarBanco();
+    informar();
+}
+
+function perilla(k, val, desdeMidi, banco) {
+    var b = banco || estado.banco;
+    var p = P[b][k];
     if (desdeMidi) {
         if (!p.pegado) {
             var cruzo = p.ultimo !== null && (p.ultimo - p.t) * (val - p.t) <= 0;
             if (Math.abs(val - p.t) < 0.06 || cruzo) p.pegado = true;
             p.ultimo = val;
-            if (!p.pegado) { status("Perilla " + (k + 1) + " (" + PERILLAS[k] + "): gírala hasta " + Math.round(p.t * 100) + "% para tomarla"); return; }
+            if (!p.pegado) {
+                status("Banco " + b + " · perilla " + (k + 1) + " (" + PERILLAS[b][k] + "): gírala hasta " +
+                       Math.round(p.t * 100) + "% para tomarla");
+                return;
+            }
             informar();
         }
         p.t = val;
-        ui("dial", k, r4(val));
     } else {
         p.t = val;
         p.pegado = false;
     }
+    ui("dial" + b, k, r4(p.t));
+    if (k === 7) { ui("dialA", 7, r4(p.t)); ui("dialB", 7, r4(p.t)); }
 }
 
-function pad(k, vel) {
-    var on = vel > 0;
-    var e = estado;
-    switch (k) {
-        case 0: if (on) { e.negro = !e.negro; ui("led", 0, e.negro ? 1 : 0); } break;
-        case 1: if (on) escenaSegura(); break;
-        case 2: if (on) e.flashA = Math.max(e.flashA, vel / 127); break;
-        case 3: e.aislar = on; ui("led", 3, on ? 1 : 0); break;
-        case 4: if (on) { e.tintas = !e.tintas; ui("led", 4, e.tintas ? 1 : 0); } break;
-        case 5: if (on) golpeRegistro(vel / 127); break;
-        case 6: if (on) tap(); break;
-        case 7: if (on && PALETAS.length) { e.paleta = (e.paleta + 1) % PALETAS.length; } break;
+function pad(b, k, vel) {
+    var on = vel > 0, e = estado;
+    if (k === 0) { if (on) { e.negro = !e.negro; leds(); } if (on) informar(); return; }
+    if (k === 1) { if (on) { escenaSegura(); informar(); } return; }
+    if (b === "A") {
+        switch (k) {
+            case 2: if (on) e.flashA = Math.max(e.flashA, vel / 127); break;
+            case 3: e.aislar = on; break;
+            case 4: if (on) e.tintas = !e.tintas; break;
+            case 5: if (on) golpeRegistro(vel / 127); break;
+            case 6: if (on) tap(); break;
+            case 7: if (on && FAMILIAS.length) { e.pal = (e.pal + 1) % FAMILIAS[e.fam].paletas.length; mostrarPaleta(); } break;
+        }
+    } else {
+        if (!on) return;
+        switch (k) {
+            case 2: case 3: padCombo(k); break;
+            case 4: alternarFx("arcoiris"); break;
+            case 5: alternarFx("tunel"); break;
+            case 6: e.logo.on = !e.logo.on; if (e.logo.on) e.logo.t0 = ahora(); break;
+            case 7: if (FAMILIAS.length) { e.fam = (e.fam + 1) % FAMILIAS.length; e.pal = 0; mostrarPaleta(); } break;
+        }
     }
+    leds();
     if (on) informar();
 }
+
+// pads B3 (Caleidoscopio) y B4 (Ondas): si llegan juntos (< 0.25 s) = Prisma
+function padCombo(k) {
+    var t = ahora(), c = estado.combo;
+    if (c && c.k !== k && t - c.t < COMBO_S) { estado.combo = null; alternarFx("prisma"); return; }
+    estado.combo = {k: k, t: t};
+}
+function resolverCombo(t) {
+    var c = estado.combo;
+    if (c && t - c.t >= COMBO_S) { estado.combo = null; alternarFx(c.k === 2 ? "caleido" : "ondas"); leds(); informar(); }
+}
+function alternarFx(n) { estado.fx[n].on = !estado.fx[n].on; mostrarEfectos(); }
 
 function escenaSegura() {
     var e = estado;
     e.negro = false; e.tintas = false; e.aislar = false; e.registro = 0;
-    for (var k = 0; k < 8; k++) { P[k].t = DEFAULTS[k]; P[k].pegado = false; P[k].ultimo = null; ui("dial", k, DEFAULTS[k]); }
-    ui("led", 0, 0); ui("led", 3, 0); ui("led", 4, 0);
+    e.logo.on = false; e.cort.manual = false; e.combo = null;
+    for (var i = 0; i < FX.length; i++) e.fx[FX[i]].on = false;
+    reiniciarPerillas();
+    for (var k = 0; k < 8; k++) { ui("dialA", k, r4(P.A[k].t)); ui("dialB", k, r4(P.B[k].t)); }
+    mostrarEfectos();
+    leds();
 }
 
 function golpeRegistro(fuerza) {
     estado.registro = Math.max(estado.registro, 0.4 + 0.6 * fuerza);
     for (var j = 0; j < N_TIN; j++) {
         var ang = Math.random() * Math.PI * 2;
-        estado.rr[j] = [Math.cos(ang) * (j === 0 ? 0 : 1), Math.sin(ang) * (j === 0 ? 0 : 1)];
+        estado.rr[j] = j === 0 ? [0, 0] : [Math.cos(ang), Math.sin(ang)];
     }
 }
 
@@ -261,60 +376,61 @@ function tap() {
 function coincide(c, tipo, num, canal) {
     return c && c.tipo === tipo && c.num === num && (c.canal === 0 || c.canal === canal);
 }
-
 function note(tono, vel, canal) {
-    if (aprender) { aprenderMsg("note", tono, vel, canal); return; }
+    if (aprender) { aprenderMsg("note", tono, vel); return; }
     if (!MAPA) return;
-    for (var k = 0; k < 8; k++) if (coincide(MAPA.pads[k], "note", tono, canal)) pad(k, vel);
+    for (var k = 0; k < 8; k++) {
+        if (coincide(MAPA.pads[k], "note", tono, canal)) { cambiarBanco("A"); pad("A", k, vel); }
+        if (MAPA.pads_b && coincide(MAPA.pads_b[k], "note", tono, canal)) { cambiarBanco("B"); pad("B", k, vel); }
+    }
 }
-
 function cc(valor, num, canal) {
-    if (aprender) { aprenderMsg("cc", num, valor, canal); return; }
+    if (aprender) { aprenderMsg("cc", num, valor); return; }
     if (!MAPA) return;
     for (var k = 0; k < 8; k++) {
         if (coincide(MAPA.perillas[k], "cc", num, canal)) perilla(k, valor / 127, true);
-        if (coincide(MAPA.pads[k], "cc", num, canal)) pad(k, valor);
+        if (coincide(MAPA.pads[k], "cc", num, canal)) { cambiarBanco("A"); pad("A", k, valor); }
+        if (MAPA.pads_b && coincide(MAPA.pads_b[k], "cc", num, canal)) { cambiarBanco("B"); pad("B", k, valor); }
     }
 }
 
-function dial(k, v) { if (P[k]) perilla(Math.floor(k), v, false); }
+function dial(b, k, v) { b = String(b); if (P[b] && P[b][k]) perilla(Math.floor(k), v, false, b); }
 
-function uipad(k) {
-    k = Math.floor(k);
-    if (k === 3) { // con el mouse no se puede "mantener": aislar 2 s
-        estado.aislarHasta = ahora() + 2;
-        pad(3, 127);
-        return;
-    }
-    pad(k, 127);
-    if (k === 5 || k === 2) pad(k, 0);
+function uipad(b, k) {
+    b = String(b); k = Math.floor(k);
+    cambiarBanco(b);
+    if (b === "A" && k === 3) { estado.aislarHasta = ahora() + 2; pad("A", 3, 127); return; }
+    pad(b, k, 127);
+    if (b === "A" && (k === 2 || k === 5)) pad(b, k, 0);
 }
 
 function key(a) {
+    var e = estado;
     if (a >= 49 && a <= 53) cancion(a - 49);
-    else if (a === 48) pad(0, 127);
-    else if (a === 32) pad(2, 127);
-    else if (a === 116) pad(6, 127);
-    else if (a === 102) { estado.pantalla = estado.pantalla ? 0 : 1; outlet(O_WORLD, "fullscreen", estado.pantalla); }
+    else if (a === 48) pad("A", 0, 127);
+    else if (a === 32) pad("A", 2, 127);
+    else if (a === 116) pad("A", 6, 127);
+    else if (a === 102) { e.pantalla = e.pantalla ? 0 : 1; outlet(O_WORLD, "fullscreen", e.pantalla); }
+    else if (a === 99) cortinilla();
+    else if (a === 112) { alternarFx("prisma"); leds(); informar(); }
+    else if (a === 108) { pad("B", 6, 127); }
+    else if (a === 98) cambiarBanco(e.banco === "A" ? "B" : "A");
 }
 
-// ---------------------------------------------------------------- aprender LPD8
-function aprenderMsg(tipo, num, valor, canal) {
+// ---------------------------------------------------------------- aprender LPD8 (24 pasos)
+function aprenderMsg(tipo, num, valor) {
     var a = aprender;
     if (valor === 0) return;
     var clave = tipo + num;
     if (a.usados[clave]) return;
-    if (a.paso < 8) {
-        a.nuevo.pads.push({tipo: tipo, num: num, canal: 0});
-    } else {
-        if (tipo !== "cc") return;
-        a.nuevo.perillas.push({tipo: "cc", num: num, canal: 0});
-    }
+    if (a.paso < 8) a.nuevo.pads.push({tipo: tipo, num: num, canal: 0});
+    else if (a.paso < 16) a.nuevo.pads_b.push({tipo: tipo, num: num, canal: 0});
+    else { if (tipo !== "cc") return; a.nuevo.perillas.push({tipo: "cc", num: num, canal: 0}); }
     a.usados[clave] = true;
     a.paso++;
-    if (a.paso >= 16) {
+    if (a.paso >= 24) {
         MAPA = a.nuevo;
-        MAPA._nota = "Aprendido desde el patch. canal 0 = cualquiera. tipo: note | cc.";
+        MAPA._nota = "Aprendido desde el patch. pads = banco A (verde), pads_b = banco B (rojo). canal 0 = cualquiera.";
         var ok = escribirTexto("patches/lpd8_map.json", JSON.stringify(MAPA, null, 1));
         aprender = null;
         status("LPD8 aprendido" + (ok ? " y guardado en patches/lpd8_map.json" : " (no se pudo guardar el archivo)"));
@@ -324,30 +440,59 @@ function aprenderMsg(tipo, num, valor, canal) {
 }
 function pedirSiguiente() {
     var a = aprender;
-    status(a.paso < 8 ? "APRENDER: toca el PAD " + (a.paso + 1) + " (" + PADS[a.paso] + ")"
-                      : "APRENDER: gira la PERILLA " + (a.paso - 7) + " (" + PERILLAS[a.paso - 8] + ")");
+    if (a.paso < 8) status("APRENDER: banco A (luz VERDE) · toca el PAD " + (a.paso + 1) + " (" + PADS.A[a.paso] + ")");
+    else if (a.paso < 16) status("APRENDER: cambia a banco B (luz ROJA) · toca el PAD " + (a.paso - 7) + " (" + PADS.B[a.paso - 8] + ")");
+    else status("APRENDER: gira la PERILLA " + (a.paso - 15) + " (" + PERILLAS.A[a.paso - 16] + " / " + PERILLAS.B[a.paso - 16] + ")");
 }
 function anything() {
     if (messagename === "aprender") {
-        aprender = {paso: 0, usados: {}, nuevo: {pads: [], perillas: []}};
+        aprender = {paso: 0, usados: {}, nuevo: {pads: [], pads_b: [], perillas: []}};
         pedirSiguiente();
     } else {
         post("motor.js: mensaje desconocido " + messagename + "\n");
     }
 }
 
-// ---------------------------------------------------------------- estado visible
+// ---------------------------------------------------------------- interfaz
+var COL_BANCO = {A: {on: [0.12, 0.32, 0.16, 1], off: [0.09, 0.13, 0.10, 1]},
+                 B: {on: [0.40, 0.12, 0.12, 1], off: [0.14, 0.09, 0.09, 1]}};
+function mostrarBanco() {
+    var b = estado.banco;
+    var ca = COL_BANCO.A[b === "A" ? "on" : "off"], cb = COL_BANCO.B[b === "B" ? "on" : "off"];
+    uiForzar("panelA", ca[0], ca[1], ca[2], ca[3]);
+    uiForzar("panelB", cb[0], cb[1], cb[2], cb[3]);
+    uiForzar("banco", b === "A" ? "BANCO A · ESCENA (luz verde)" : "BANCO B · VIAJE (luz roja)");
+}
+function paletaActual() { return FAMILIAS.length ? FAMILIAS[estado.fam].paletas[estado.pal] : null; }
+function mostrarPaleta() {
+    var p = paletaActual();
+    if (!p) return;
+    uiForzar("paleta", FAMILIAS[estado.fam].nombre + " › " + p.nombre);
+    var orden = ["papel", "masa", "segunda", "luz", "linea"];
+    for (var i = 0; i < 5; i++) { var c = p.roles[orden[i]]; uiForzar("swatch", i, r2(c[0]), r2(c[1]), r2(c[2]), 1); }
+}
+function mostrarEfectos() {
+    var l = [];
+    for (var i = 0; i < FX.length; i++) if (estado.fx[FX[i]].on) l.push(FX_NOMBRE[FX[i]]);
+    if (estado.logo && estado.logo.on) l.push("Logo");
+    uiForzar("efectos", l.length ? l.join(" · ") : "sin efectos");
+}
+function leds() {
+    var e = estado;
+    ui("ledA", 0, e.negro ? 1 : 0); ui("ledA", 3, e.aislar ? 1 : 0); ui("ledA", 4, e.tintas ? 1 : 0);
+    ui("ledB", 0, e.negro ? 1 : 0); ui("ledB", 2, e.fx.caleido.on ? 1 : 0); ui("ledB", 3, e.fx.ondas.on ? 1 : 0);
+    ui("ledB", 4, e.fx.arcoiris.on ? 1 : 0); ui("ledB", 5, e.fx.tunel.on ? 1 : 0); ui("ledB", 6, e.logo.on ? 1 : 0);
+    mostrarEfectos();
+}
 function informar() {
     if (aprender || actual < 0) return;
-    var e = estado;
-    var pal = PALETAS.length ? PALETAS[e.paleta].nombre : "-";
+    var e = estado, b = e.banco;
     var sueltas = [];
-    for (var k = 0; k < 8; k++) if (!P[k].pegado) sueltas.push(k + 1);
+    for (var k = 0; k < 8; k++) if (!P[b][k].pegado) sueltas.push(k + 1);
     status((actual + 1) + ". " + CANCIONES[actual].titulo +
-           " | " + (e.tintas ? "TINTAS" : "escena") +
-           " | paleta→" + pal +
+           " | banco " + b + " | " + (e.tintas ? "TINTAS" : "escena") +
            " | " + Math.round(e.bpm) + " bpm" +
-           (e.negro ? " | NEGRO" : "") +
+           (e.negro ? " | NEGRO" : "") + (e.cort.manual ? " | CORTINILLA" : "") +
            (sueltas.length ? " | perillas por tomar: " + sueltas.join(",") : ""));
 }
 
@@ -358,43 +503,67 @@ function bang() {
     var dt = clamp(t - tPrev, 0, 0.1);
     tPrev = t;
     var e = estado;
-    var k, j;
+    var k, j, i;
 
-    for (k = 0; k < 8; k++) P[k].v += (P[k].t - P[k].v) * 0.18;
-    var K = [];
-    for (k = 0; k < 8; k++) K.push(P[k].v);
+    for (k = 0; k < 8; k++) {
+        P.A[k].v = acerca(P.A[k].v, P.A[k].t, dt, TAU);
+        if (k < 7) P.B[k].v = acerca(P.B[k].v, P.B[k].t, dt, TAU);
+    }
+    var KA = [], KB = [];
+    for (k = 0; k < 8; k++) { KA.push(P.A[k].v); KB.push(P.B[k].v); }
 
-    // transiciones
-    if (e.aislarHasta && t > e.aislarHasta) { e.aislarHasta = 0; pad(3, 0); }
-    e.negroA += ((e.negro ? 1 : 0) - e.negroA) * clamp(dt * 6, 0, 1);
-    e.tm += ((e.tintas ? 1 : 0) - e.tm) * clamp(dt * 4, 0, 1);
-    e.aisA += ((e.aislar ? 1 : 0) - e.aisA) * clamp(dt * 5, 0, 1);
+    resolverCombo(t);
+    if (e.aislarHasta && t > e.aislarHasta) { e.aislarHasta = 0; pad("A", 3, 0); leds(); }
+    e.negroA = acerca(e.negroA, e.negro ? 1 : 0, dt, 0.25);
+    e.tm = acerca(e.tm, e.tintas ? 1 : 0, dt, 0.3);
+    e.aisA = acerca(e.aisA, e.aislar ? 1 : 0, dt, 0.25);
     e.flashA *= Math.exp(-dt / 0.12);
     e.registro *= Math.exp(-dt / 0.35);
+    for (i = 0; i < FX.length; i++) {
+        var f = e.fx[FX[i]];
+        f.a = clamp(f.a + (f.on ? 1 : -1) * dt / FADE_FX, 0, 1);
+    }
+    e.logo.a = clamp(e.logo.a + (e.logo.on ? dt / 0.15 : -dt / 1.0), 0, 1);
+
+    // cambio de canción: por cortinilla (marca) o por negro
     if (e.cambio) {
+        e.cambio.t += dt;
         if (e.cambio.etapa === "sale") {
-            e.cambioA = Math.min(1, e.cambioA + dt / 0.25);
-            if (e.cambioA >= 1) { cargar(e.cambio.a); e.cambio.etapa = "entra"; }
-        } else {
+            if (e.cortAuto) {
+                e.cort.auto = true;
+                if (e.cort.a >= 0.99) { cargar(e.cambio.a); e.cambio.etapa = "entra"; e.cambio.t = 0; }
+            } else {
+                e.cambioA = Math.min(1, e.cambioA + dt / 0.4);
+                if (e.cambioA >= 1) { cargar(e.cambio.a); e.cambio.etapa = "entra"; e.cambio.t = 0; }
+            }
+        } else if (e.cambio.t > (e.cortAuto ? 1.0 : 0)) {
+            e.cort.auto = false;
             e.cambio = null;
         }
     } else {
-        e.cambioA = Math.max(0, e.cambioA - dt / 0.4);
+        e.cambioA = Math.max(0, e.cambioA - dt / 0.6);
     }
+    e.cort.a = clamp(e.cort.a + ((e.cort.manual || e.cort.auto) ? dt / 0.4 : -dt / 0.8), 0, 1);
 
     var beats = (t - e.beat0) * e.bpm / 60;
     var fBeat = beats - Math.floor(beats);
     var fCompas = beats / 4 - Math.floor(beats / 4);
+    var pulso = Math.exp(-fBeat * 5);
+    var vel = Math.pow(2, (KB[5] - 0.5) * 2);            // velocidad: ×0.5 … ×2
+    var viaje = suave(KB[4]);
 
-    // encuadre (perilla 1): zoom 1 = arte completo; 1.78 = llena el ancho 16:9; paneo lento
-    var zoom = 1 + 0.78 * K[0];
+    // encuadre (A-K1): zoom 1 = arte completo; 1.78 = llena el ancho 16:9; paneo lento
+    var zoom = 1 + 0.78 * KA[0];
     var base = BASE * zoom;
     var panY = BASE * (zoom - 1) * 0.8 * Math.sin(2 * Math.PI * t / 45);
-    var panX = 0.06 * K[0] * Math.sin(2 * Math.PI * t / 60);
+    var panX = 0.06 * KA[0] * Math.sin(2 * Math.PI * t / 60);
 
-    // paleta (perilla 7)
-    var pal = PALETAS.length ? PALETAS[e.paleta] : null;
-    var tono = pal ? [lerp(1, pal.tono[0], K[6]), lerp(1, pal.tono[1], K[6]), lerp(1, pal.tono[2], K[6])] : [1, 1, 1];
+    // virar / separar / mover figuras (banco B)
+    var V = (KB[0] - 0.5) * 2, Z = KB[1], MX = KB[2] - 0.5, MY = KB[3] - 0.5;
+
+    // paleta (A-K7)
+    var pal = paletaActual();
+    var tono = pal ? lerp3([1, 1, 1], pal.tono, KA[6]) : [1, 1, 1];
 
     var s = CANCIONES[actual];
 
@@ -405,38 +574,45 @@ function bang() {
         var du = 0, dv = 0, esc = 1, rot = 0, a = 1, br = 1;
         switch (c.mov) {
             case "parallax":
-                var amp = 0.035 * K[1] * c.prof;
+                var amp = 0.035 * KA[1] * c.prof;
                 du = amp * ruido(t * 0.11 + seed); dv = 0.6 * amp * ruido(t * 0.09 + seed * 2.3);
-                if (k === 0) esc = 1 + 2 * amp; // el fondo llena el cuadro: sobre-escala para que la deriva no deje bordes
                 break;
             case "flota":
-                var af = 0.025 * K[2];
+                var af = 0.025 * KA[2];
                 dv = af * Math.sin(2 * Math.PI * t / 5.5 + seed); du = 0.5 * af * ruido(t * 0.13 + seed);
-                rot = 2.0 * K[2] * ruido(t * 0.1 + seed * 1.7);
+                rot = 2.0 * KA[2] * ruido(t * 0.1 + seed * 1.7);
                 break;
             case "respira":
-                esc = 1 + 0.018 * K[2] * (0.5 - 0.5 * Math.cos(2 * Math.PI * fCompas));
+                esc = 1 + 0.018 * KA[2] * (0.5 - 0.5 * Math.cos(2 * Math.PI * fCompas));
                 break;
             case "baila":
-                rot = 3.0 * K[2] * Math.sin(2 * Math.PI * (beats / 2));
-                esc = 1 + 0.01 * K[2] * Math.exp(-fBeat * 6);
+                rot = 3.0 * KA[2] * Math.sin(2 * Math.PI * (beats / 2));
+                esc = 1 + 0.01 * KA[2] * pulso;
                 break;
             case "mece":
-                rot = 2.5 * K[4] * Math.sin(2 * Math.PI * t / 6 + seed);
+                rot = 2.5 * KA[4] * Math.sin(2 * Math.PI * t / 6 + seed);
                 break;
             case "gira":
-                e.giro[k] += dt * 6 * K[4];
+                e.giro[k] += dt * 6 * KA[4];
                 rot = e.giro[k];
                 break;
             case "titila":
-                a = 1 - 0.7 * K[3] * (0.5 + 0.5 * ruido(t * 2.3 + seed));
+                a = 1 - 0.7 * KA[3] * (0.5 + 0.5 * ruido(t * 2.3 + seed));
                 break;
             case "fuego":
-                a = 1 - 0.35 * K[3] * (0.5 + 0.5 * ruido(t * 9 + seed));
-                esc = 1 + 0.03 * K[3] * (0.5 + 0.5 * ruido(t * 7 + seed * 3));
-                br = 1 + 0.15 * K[3] * ruido(t * 11 + seed);
+                a = 1 - 0.35 * KA[3] * (0.5 + 0.5 * ruido(t * 9 + seed));
+                esc = 1 + 0.03 * KA[3] * (0.5 + 0.5 * ruido(t * 7 + seed * 3));
+                br = 1 + 0.15 * KA[3] * ruido(t * 11 + seed);
                 break;
         }
+        // virar (parallax por profundidad), separar (lo cercano crece), mover figuras
+        var pr = c.prof - 0.35;
+        du += V * pr * 0.14;
+        esc *= 1 + Z * Math.abs(pr) * 0.35;
+        dv -= Z * pr * 0.05;
+        if (c.figura) { du += MX * 0.3; dv += MY * 0.3; }
+        if (k === 0) esc = Math.max(esc, 1 + 2.2 * (Math.abs(du) + Math.abs(dv))); // el fondo nunca deja orillas
+
         if (!c.figura && k > 0) a *= 1 - 0.85 * e.aisA;
         if (!c.figura && k === 0) a *= 1 - 0.6 * e.aisA;
         a *= 1 - e.tm;
@@ -444,41 +620,88 @@ function bang() {
                 [clamp(tono[0] * br, 0, 1), clamp(tono[1] * br, 0, 1), clamp(tono[2] * br, 0, 1)], a);
     }
 
-    // --- capas de tintas
+    // --- capas de tintas (color por FUNCIÓN: papel, luz, masa, segunda, linea)
     for (j = 0; j < s.tintas.length && j < N_TIN; j++) {
         var ti = s.tintas[j];
         var col = ti.color;
-        if (pal && pal.tintas[ti.tinta]) {
-            var d = pal.tintas[ti.tinta];
-            col = [lerp(col[0], d[0], K[6]), lerp(col[1], d[1], K[6]), lerp(col[2], d[2], K[6])];
-        }
+        if (pal && pal.roles[ti.rol]) col = lerp3(col, pal.roles[ti.rol], KA[6]);
         var off = 0.025 * e.registro;
-        var deriva = j === 0 ? 0 : 0.004 * K[1];
+        var deriva = j === 0 ? 0 : 0.004 * KA[1];
         var du2 = off * e.rr[j][0] + deriva * ruido(t * 0.5 + j * 2.1);
         var dv2 = off * e.rr[j][1] + deriva * ruido(t * 0.43 + j * 3.3);
         aplicar(N_ESC + j, [0, 0], du2, dv2, 1, 0, base, panX, panY, col, e.tm);
     }
 
-    // --- eco dub (perilla 6): el cuadro anterior encima, un poco más grande
-    var eco = K[5];
+    // --- marco: barras negras a los lados del arte cuadrado
+    enviar(O_MARCO_I, ["position", r4(panX - base - 2), 0, 0]);
+    enviar(O_MARCO_D, ["position", r4(panX + base + 2), 0, 0]);
+
+    // --- efectos psicodélicos (shader): cantidad = encendido (fundido) × Viaje
+    function cant(n) { return e.fx[n].a * (0.3 + 0.7 * viaje); }
+    e.tiempoFx += dt * vel;
+    e.giroK += dt * vel * (e.bpm / 60) * (Math.PI / 24);   // 7.5° por beat
+    enviar(O_FX, ["param", "tiempo", r4(e.tiempoFx % 1000)]);
+    enviar(O_FX, ["param", "ondas", r4(cant("ondas"))]);
+    enviar(O_FX, ["param", "caleido", r4(cant("caleido"))]);
+    enviar(O_FX, ["param", "giro", r4(e.giroK % (2 * Math.PI))]);
+    enviar(O_FX, ["param", "prisma", r4(cant("prisma"))]);
+    enviar(O_FX, ["param", "arcoiris", r4(cant("arcoiris"))]);
+    enviar(O_FX, ["param", "tono", r4(KB[6])]);
+    enviar(O_FX, ["param", "pulso", r2(pulso)]);
+
+    // --- eco dub (A-K6) y túnel (B6): el cuadro anterior encima, más grande y girando
+    var tun = cant("tunel");
+    var eco = Math.max(KA[5], 0.9 * tun);
     if (eco > 0.01) {
-        var ez = 1 + 0.015 * eco;
+        e.tunelRot += dt * vel * tun * 12;
+        var ez = 1 + 0.015 * eco + 0.03 * tun;
         enviar(O_ECO, ["enable", 1]);
         enviar(O_ECO, ["scale", r4(BASE * ASPECTO * ez), r4(BASE * ez), 1]);
-        enviar(O_ECO, ["rotatexyz", 0, 0, r4(0.4 * eco * ruido(t * 0.2))]);
+        enviar(O_ECO, ["rotatexyz", 0, 0, r4(0.4 * eco * ruido(t * 0.2) + e.tunelRot % 360)]);
         enviar(O_ECO, ["color", 1, 1, 1, r4(0.92 * eco)]);
     } else {
         enviar(O_ECO, ["enable", 0]);
     }
 
-    // --- marco: barras negras a los lados del arte cuadrado (tapan lo que se asome al mover capas)
-    enviar(O_MARCO_I, ["position", r4(panX - base - 2), 0, 0]);
-    enviar(O_MARCO_D, ["position", r4(panX + base + 2), 0, 0]);
+    // --- logo y cortinilla
+    var ca = e.cort.a, la = Math.max(e.logo.a, ca);
+    var combo = COMBOS[Math.floor(beats) % COMBOS.length];
+    if (ca > 0.002) {
+        var cb = hex(combo[0]);
+        enviar(O_CORT, ["enable", 1]);
+        enviar(O_CORT, ["color", r4(cb[0]), r4(cb[1]), r4(cb[2]), r4(ca)]);
+    } else {
+        enviar(O_CORT, ["enable", 0]);
+    }
+    if (LOGO && la > 0.002) {
+        var te = t - e.logo.t0;
+        var rebote = e.logo.on ? 1 + 0.35 * Math.exp(-te * 5) * Math.cos(te * 12) : 1;
+        var half = lerp(0.55, 0.75, ca) * rebote * (1 + 0.03 * pulso);
+        var relleno = hex(ORO), linea = [0, 0, 0];
+        if (pal && KA[6] > 0.3) { relleno = pal.roles.luz; linea = pal.roles.linea; }
+        if (ca > 0.5) { relleno = hex(combo[1]); linea = [0, 0, 0]; }
+        var bob = 0.01 * Math.sin(2 * Math.PI * t / 4);
+        var planos = [[O_LOGO_L, linea], [O_LOGO_R, relleno]];
+        for (i = 0; i < 2; i++) {
+            var o = planos[i][0], cl = planos[i][1];
+            enviar(o, ["v", "enable", 1]);
+            enviar(o, ["v", "position", 0, r4(bob), 0]);
+            enviar(o, ["v", "scale", r4(half), r4(half / LOGO.aspecto), 1]);
+            enviar(o, ["v", "color", r4(cl[0]), r4(cl[1]), r4(cl[2]), r4(la)]);
+        }
+    } else {
+        enviar(O_LOGO_L, ["v", "enable", 0]);
+        enviar(O_LOGO_R, ["v", "enable", 0]);
+    }
 
-    // --- flash y negro (master = perilla 8)
+    // --- flash y negro (Master = K8, compartido)
     enviar(O_FLASH, ["color", 1, 1, 1, r4(e.flashA)]);
-    var negro = Math.max(e.negroA, 1 - K[7], e.cambioA);
+    var negro = Math.max(e.negroA, 1 - KA[7], e.cambioA);
     enviar(O_NEGRO, ["color", 0, 0, 0, r4(clamp(negro, 0, 1))]);
+
+    // --- interfaz: punto que late con el beat
+    var lb = 0.15 + 0.85 * pulso;
+    ui("beat", r2(lb), r2(lb * 0.8), r2(0.1), 1);
 }
 
 function aplicar(o, piv, du, dv, esc, rot, base, panX, panY, col, a) {

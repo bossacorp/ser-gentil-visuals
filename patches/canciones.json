@@ -4,6 +4,7 @@
   {
    "id": "01_densidad",
    "titulo": "Densidad",
+   "guion": "BORRADOR \u00b7 intro: Deriva baja, paleta Dub \u00edndigo \u00b7 coro: Ondas + Viaje 0.5 \u00b7 puente: Virar lento \u00b7 cierre: Logo",
    "escena": [
     {
      "nombre": "00_fondo",
@@ -117,7 +118,9 @@
       0.9176,
       0.8902,
       0.8314
-     ]
+     ],
+     "visible_pct": 1.3,
+     "rol": "papel"
     },
     {
      "nombre": "t2_crema",
@@ -127,7 +130,9 @@
       0.8353,
       0.7451,
       0.5529
-     ]
+     ],
+     "visible_pct": 8.8,
+     "rol": "luz"
     },
     {
      "nombre": "t3_vino",
@@ -137,7 +142,9 @@
       0.5333,
       0.349,
       0.3176
-     ]
+     ],
+     "visible_pct": 19.0,
+     "rol": "segunda"
     },
     {
      "nombre": "t4_gris",
@@ -147,7 +154,9 @@
       0.4353,
       0.4784,
       0.4588
-     ]
+     ],
+     "visible_pct": 28.1,
+     "rol": "masa"
     },
     {
      "nombre": "t5_linea",
@@ -157,13 +166,16 @@
       0.2118,
       0.2118,
       0.2118
-     ]
+     ],
+     "visible_pct": 42.9,
+     "rol": "linea"
     }
    ]
   },
   {
    "id": "02_mi_raiz",
    "titulo": "Mi ra\u00edz",
+   "guion": "BORRADOR \u00b7 intro: Mecer 0.3 \u00b7 coro: familia Reggae (Ra\u00edz) + Arco\u00edris \u00b7 dub: T\u00fanel con Eco \u00b7 cierre: Aislar figuras (el perro)",
    "escena": [
     {
      "nombre": "00_fondo",
@@ -277,7 +289,9 @@
       0.9216,
       0.8941,
       0.8392
-     ]
+     ],
+     "visible_pct": 12.4,
+     "rol": "luz"
     },
     {
      "nombre": "t2_gris",
@@ -287,7 +301,9 @@
       0.4353,
       0.4784,
       0.4588
-     ]
+     ],
+     "visible_pct": 19.6,
+     "rol": "masa"
     },
     {
      "nombre": "t3_crema",
@@ -297,7 +313,9 @@
       0.8392,
       0.7529,
       0.5569
-     ]
+     ],
+     "visible_pct": 12.9,
+     "rol": "luz"
     },
     {
      "nombre": "t4_vino",
@@ -307,7 +325,9 @@
       0.5333,
       0.349,
       0.3176
-     ]
+     ],
+     "visible_pct": 12.5,
+     "rol": "segunda"
     },
     {
      "nombre": "t5_linea",
@@ -317,13 +337,16 @@
       0.2118,
       0.2118,
       0.2118
-     ]
+     ],
+     "visible_pct": 42.7,
+     "rol": "linea"
     }
    ]
   },
   {
    "id": "03_desierto",
    "titulo": "Desierto",
+   "guion": "BORRADOR \u00b7 intro: Atardecer, Destellos bajo \u00b7 verso: Separar 0.3 \u00b7 cl\u00edmax: Caleidoscopio + Viaje 0.7 \u00b7 cierre: Negro lento",
    "escena": [
     {
      "nombre": "00_fondo",
@@ -420,7 +443,9 @@
       0.9216,
       0.8941,
       0.8392
-     ]
+     ],
+     "visible_pct": 1.3,
+     "rol": "papel"
     },
     {
      "nombre": "t2_vino",
@@ -430,7 +455,9 @@
       0.5333,
       0.349,
       0.3176
-     ]
+     ],
+     "visible_pct": 69.2,
+     "rol": "masa"
     },
     {
      "nombre": "t3_gris",
@@ -440,7 +467,9 @@
       0.4353,
       0.4784,
       0.4588
-     ]
+     ],
+     "visible_pct": 4.5,
+     "rol": "segunda"
     },
     {
      "nombre": "t4_crema",
@@ -450,7 +479,9 @@
       0.8392,
       0.7529,
       0.5569
-     ]
+     ],
+     "visible_pct": 11.0,
+     "rol": "luz"
     },
     {
      "nombre": "t5_linea",
@@ -460,13 +491,16 @@
       0.2118,
       0.2118,
       0.2118
-     ]
+     ],
+     "visible_pct": 14.0,
+     "rol": "linea"
     }
    ]
   },
   {
    "id": "04_cordon",
    "titulo": "Cord\u00f3n",
+   "guion": "BORRADOR \u00b7 intro: Destellos (fuego) \u00b7 coro: Tap tempo, la mujer baila \u00b7 fiesta: Stickers/Logo + Fuego ra\u00edz \u00b7 dub: Prisma",
    "escena": [
     {
      "nombre": "00_fondo",
@@ -597,7 +631,9 @@
       0.9216,
       0.8941,
       0.8392
-     ]
+     ],
+     "visible_pct": 0.4,
+     "rol": "papel"
     },
     {
      "nombre": "t2_crema",
@@ -607,7 +643,9 @@
       0.8392,
       0.7529,
       0.5569
-     ]
+     ],
+     "visible_pct": 12.0,
+     "rol": "luz"
     },
     {
      "nombre": "t3_vino",
@@ -617,7 +655,9 @@
       0.5333,
       0.349,
       0.3176
-     ]
+     ],
+     "visible_pct": 37.9,
+     "rol": "masa"
     },
     {
      "nombre": "t4_gris",
@@ -627,7 +667,9 @@
       0.4353,
       0.4784,
       0.4588
-     ]
+     ],
+     "visible_pct": 10.2,
+     "rol": "segunda"
     },
     {
      "nombre": "t5_linea",
@@ -637,13 +679,16 @@
       0.2118,
       0.2118,
       0.2118
-     ]
+     ],
+     "visible_pct": 39.5,
+     "rol": "linea"
     }
    ]
   },
   {
    "id": "05_por_siempre",
    "titulo": "Por siempre",
+   "guion": "BORRADOR \u00b7 intro: Figuras flotando, Deriva 0.4 \u00b7 coro: Ra\u00edz + Ondas \u00b7 cl\u00edmax: T\u00fanel + Arco\u00edris \u00b7 cierre: Cortinilla",
    "escena": [
     {
      "nombre": "00_cielo",
@@ -791,7 +836,9 @@
       0.9804,
       0.9451,
       0.9294
-     ]
+     ],
+     "visible_pct": 0.0,
+     "rol": "papel"
     },
     {
      "nombre": "t2_crema",
@@ -801,7 +848,9 @@
       0.8392,
       0.7529,
       0.5569
-     ]
+     ],
+     "visible_pct": 12.8,
+     "rol": "luz"
     },
     {
      "nombre": "t3_vino",
@@ -811,7 +860,9 @@
       0.5333,
       0.349,
       0.3176
-     ]
+     ],
+     "visible_pct": 46.8,
+     "rol": "masa"
     },
     {
      "nombre": "t4_linea",
@@ -821,9 +872,18 @@
       0.2118,
       0.2118,
       0.2118
-     ]
+     ],
+     "visible_pct": 40.4,
+     "rol": "linea"
     }
    ]
   }
- ]
+ ],
+ "logo": {
+  "relleno": "marca/logo_relleno.png",
+  "linea": "marca/logo_linea.png",
+  "aspecto": 1.3584,
+  "ancho": 1046,
+  "alto": 770
+ }
 }

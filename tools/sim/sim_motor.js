@@ -1,8 +1,9 @@
-// Simulador mínimo del entorno js de Max para probar motor.js
+// Simulador mínimo del entorno js de Max para probar motor.js (v0.2) sin Max.
+// Uso: node tools/sim/sim_motor.js <raíz del repo>
 const fs = require('fs'), vm = require('vm');
 const raiz = process.argv[2];
 const salidas = [];
-let cargando = true; const errores = [];  // como Max: sin salidas mientras corre el código de nivel superior
+let cargando = true; const errores = [];   // como Max: sin salidas mientras corre el código de nivel superior
 class File {
   constructor(p, mode) { this.p = p; this.mode = mode; this.isopen = true; this.position = 0;
     if (mode === 'read') { try { this.buf = fs.readFileSync(p, 'latin1'); } catch (e) { this.isopen = false; } this.eof = this.buf ? this.buf.length : 0; }
@@ -11,45 +12,101 @@ class File {
   writestring(s) { this.out += s; this.position += s.length; }
   close() { if (this.mode === 'write') fs.writeFileSync(this.p + '.test', this.out); }
 }
-const ctx = { File, post: (s) => process.stdout.write('[post] ' + s), outlet: (o, ...a) => { if (cargando) { errores.push('js: bad outlet index ' + o); return; } salidas.push([o].concat(a.flat())); },
-  patcher: { filepath: raiz + '/patches/ser_gentil_motor.maxpat' }, Date, Math, JSON, messagename: '' };
-ctx.this = ctx;
+let T = 0;
+const ctx = { File, post: (s) => process.stdout.write('[post] ' + s),
+  outlet: (o, ...a) => { if (cargando) { errores.push('js: bad outlet index ' + o); return; }
+                         if (o < 0 || o >= ctx.outlets) errores.push('outlet fuera de rango ' + o);
+                         salidas.push([o].concat(a.flat())); },
+  patcher: { filepath: raiz + '/patches/ser_gentil_motor.maxpat' }, Date: class { getTime() { return T; } }, Math, JSON, messagename: '' };
+ctx.outlets = 24;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(raiz + '/patches/motor.js', 'utf8'), ctx);
 cargando = false;
+const ok = (cond, txt) => { console.log((cond ? '  ✓ ' : '  ✗ ') + txt); if (!cond) fallas++; };
+let fallas = 0;
 console.log('errores al cargar el script:', errores.length ? errores.join(' | ') : 'ninguno');
+ok(errores.length === 0, 'sin outlet() durante la carga');
 const call = (name, ...args) => { ctx.messagename = name; (ctx[name] || ctx.anything).apply(ctx, args); };
-const fr = (n) => { for (let i = 0; i < n; i++) call('bang'); };
-const malos = () => salidas.filter(s => s.some(x => typeof x === 'number' && !isFinite(x)));
-const ultimo = (o, sel) => { for (let i = salidas.length - 1; i >= 0; i--) { const s = salidas[i]; if (s[0] === o && (s[1] === sel || s[2] === sel)) return s; } };
+const correr = (seg) => { for (let i = 0; i < Math.round(seg * 60); i++) { T += 1000 / 60; call('bang'); } };
+const ultimo = (o, sel, idx) => { for (let i = salidas.length - 1; i >= 0; i--) { const s = salidas[i];
+  if (s[0] === o && (s[1] === sel || s[2] === sel) && (idx === undefined || s[2] === idx)) return s; } };
+const ev = (x) => vm.runInContext(x, ctx);
+
 call('init');
-console.log('diales sincronizados en init:', salidas.filter(s => s[0] === 16 && s[1] === 'dial').length);
-console.log('menú:', salidas.filter(s => s[0] === 16 && s[1] === 'menu').map(s => s.slice(2).join(' ')).join(' | '));
-console.log('cargas 1a canción:', salidas.filter(s => s[2] === 'importmovie').length, ultimo(0, 'importmovie').slice(3).join(' ').replace(raiz, '<raiz>'));
-// simular 2 s a 60 fps con tiempo falso
-let T = 0; ctx.Date = class { getTime() { return T; } }; 
-vm.runInContext('reloj0 = 0; tPrev = 0;', ctx);
-const correr = (seg) => { for (let i = 0; i < seg * 60; i++) { T += 1000 / 60; call('bang'); } };
+ok(ev('CANCIONES.length') === 5, '5 canciones');
+ok(ev('FAMILIAS.length') === 3 && ev('FAMILIAS[0].paletas.length') === 3, '3 familias de paletas');
+ok(ev('LOGO !== null') && salidas.some(s => s[0] === 21 && s[2] === 'importmovie'), 'logo cargado (relleno y línea)');
+ok(salidas.filter(s => s[0] === 16 && (s[1] === 'dialA' || s[1] === 'dialB')).length === 16, '16 diales sincronizados (A y B)');
+ok(salidas.some(s => s[0] === 16 && s[1] === 'titulo'), 'título de canción en la interfaz');
+ok(ev('MAPA.pads_b[0].num') === 44, 'banco B por defecto: notas 44–51');
 correr(2);
-console.log('negro tras entrada:', ultimo(15, 'color').slice(2).join(' '));
-console.log('capa 6 (mujer):', ['position', 'scale', 'color'].map(s => ultimo(5, s).slice(3).join(' ')).join(' · '));
-// perilla 3 (Figuras) por MIDI: CC 72; arranca suelta (soft takeover)
-call('cc', 127, 72, 1); console.log('status:', ultimo(16, 'status').slice(2).join(' '));
-call('cc', 40, 72, 1); call('cc', 45, 72, 1); call('cc', 127, 72, 1);
-correr(1); console.log('Figuras =', vm.runInContext('P[2].v.toFixed(3)', ctx));
-// pads: negro, tintas, flash, tap tempo
-call('note', 36, 100, 1); correr(1); console.log('negro on:', ultimo(15, 'color').slice(2).join(' '));
-call('note', 36, 100, 1); correr(1);
-call('note', 40, 100, 1); correr(1.5); console.log('tintas on: escena0', ultimo(0, 'enable').slice(3).join(' '), '· tinta0', ultimo(8, 'color').slice(3).join(' '));
-call('note', 43, 100, 1); call('cc', 0, 76, 1); call('cc', 127, 76, 1); correr(1); console.log('paleta →', ultimo(9, 'color').slice(3).join(' '));
-call('note', 38, 127, 1); call('bang'); console.log('flash:', ultimo(14, 'color').slice(2).join(' '));
-for (let i = 0; i < 4; i++) { call('note', 42, 100, 1); T += 750; } console.log('bpm:', vm.runInContext('estado.bpm.toFixed(1)', ctx));
-call('note', 37, 100, 1); correr(1); console.log('escena segura → tintas:', vm.runInContext('estado.tintas', ctx));
-// cambio de canción y recorrido por todas
-for (let i = 1; i < 5; i++) { call('cancion', i); correr(1.2); console.log('canción', i + 1, '→ actual', vm.runInContext('actual', ctx), '| slots escena activos:', [0,1,2,3,4,5,6,7].filter(k => (ultimo(k, 'enable') || [0,0,0,0])[3] === 1).length); }
-// eco
-call('dial', 5, 0.8); correr(1); console.log('eco:', ultimo(13, 'color').slice(1).join(' '), ultimo(13, 'scale').slice(1).join(' '));
-// aprender
-call('aprender'); for (let i = 0; i < 8; i++) call('note', 60 + i, 90, 2); for (let i = 0; i < 8; i++) { call('cc', 10, 20 + i, 2); call('cc', 11, 20 + i, 2); }
-console.log('aprender:', ultimo(16, 'status').slice(2).join(' '), '| archivo:', fs.existsSync(raiz + '/patches/lpd8_map.json.test'));
-console.log('mensajes con NaN/Inf:', malos().length, '| total mensajes:', salidas.length);
+ok(ultimo(15, 'color')[4] === 0, 'después de 2 s el negro de entrada ya se fue');
+
+// --- bancos: el pad define el banco; las perillas del banco nuevo quedan "por tomar"
+call('note', 46, 100, 1);  // B3 = caleidoscopio (espera combo)
+ok(ev('estado.banco') === 'B', 'pad del banco B → banco B');
+correr(0.5);
+ok(ev('estado.fx.caleido.on') === true && ev('estado.fx.prisma.on') === false, 'B3 solo = Caleidoscopio (tras la ventana de combo)');
+call('note', 46, 100, 1); T += 100; call('note', 47, 100, 1); correr(0.5);
+ok(ev('estado.fx.prisma.on') === true && ev('estado.fx.caleido.on') === true && ev('estado.fx.ondas.on') === false,
+   'B3 + B4 juntos = Prisma (caleido sigue como estaba, ondas no cambia)');
+call('cc', 127, 5, 1);   // K5 = Viaje, arranca en 0 → no se toma
+ok(ev('P.B[4].t') === 0, 'K5 (Viaje) no salta: pide tomarla');
+call('cc', 2, 5, 1); call('cc', 90, 5, 1); correr(1.2);
+ok(Math.abs(ev('P.B[4].v') - 90 / 127) < 0.02, 'K5 tomada y suavizada hasta su valor (~0.8 s)');
+const pr = ultimo(23, 'param', 'prisma'); ok(pr && pr[3] > 0.5, 'shader recibe prisma = ' + (pr && pr[3]));
+call('cc', 0, 1, 1); call('cc', 127, 1, 1);  // K1 en banco B = Virar (centro 0.5): pasa por 0.5? no → cruza
+correr(1);
+ok(ev('P.B[0].v') > 0.9, 'Virar tomado al cruzar el valor');
+// volver al banco A: sus perillas deben pedir "tomar"
+call('note', 36 + 6, 100, 1);  // A7 = tap
+ok(ev('estado.banco') === 'A' && ev('P.A[1].pegado') === false, 'regreso al banco A: perillas por tomar');
+// --- master compartido
+call('dial', 'B', 7, 0.5); correr(1.5);
+ok(Math.abs(ev('P.A[7].v') - 0.5) < 0.02, 'K8 Master es el mismo en ambos bancos');
+call('dial', 'A', 7, 1); correr(1.5);
+
+// --- logo y cortinilla
+call('note', 50, 100, 1); correr(0.5);
+const lr = ultimo(21, 'color'); ok(lr && lr[6] > 0.9, 'logo visible tras B7 (alfa ' + (lr && lr[6]) + ')');
+call('note', 50, 100, 1); correr(1.2);
+ok(ultimo(21, 'enable')[3] === 0, 'logo se apaga con fundido');
+call('cancion', 3); correr(0.3);
+ok(ev('estado.cort.a') > 0.5 && ev('actual') === 0, 'cambio de canción: entra la cortinilla antes de cargar');
+correr(0.5); ok(ev('actual') === 3, 'carga la canción 4 detrás de la cortinilla');
+correr(2); ok(ev('estado.cort.a') === 0 && ev('estado.cambio') === null, 'la cortinilla se va y queda la canción');
+call('key', 99); correr(0.6); ok(ev('estado.cort.a') > 0.99, 'tecla c: cortinilla manual');
+const cb = ultimo(22, 'color'); ok(cb && cb[5] > 0.99, 'fondo de cortinilla con color de marca ' + (cb && cb.slice(2, 5).join(',')));
+call('key', 99); correr(1);
+
+// --- paletas por función
+call('note', 51, 100, 1);  // B8 familia siguiente
+ok(ev('estado.fam') === 1, 'B8: siguiente familia (' + ev('FAMILIAS[estado.fam].nombre') + ')');
+call('dial', 'A', 6, 1); call('note', 40, 100, 1); correr(1.5);   // A5 tintas
+const t1 = ultimo(9, 'color'); ok(t1 && t1[6] > 0.9, 'modo tintas con paleta (tinta 2 alfa ' + (t1 && t1[6]) + ')');
+
+// --- escena segura
+call('note', 37, 100, 1); correr(1.5);
+ok(!ev('estado.tintas') && !ev('estado.fx.prisma.on') && Math.abs(ev('P.B[4].v')) < 0.02 && !ev('estado.logo.on'),
+   'Escena segura: tintas, efectos, logo y Viaje regresan (suave)');
+
+// --- recorrido por canciones con virar/separar/figuras al máximo
+call('dial', 'B', 0, 1); call('dial', 'B', 1, 1); call('dial', 'B', 2, 1); call('dial', 'B', 3, 1);
+for (let i = 0; i < 5; i++) { call('cancion', i); correr(2.5); }
+ok(ev('actual') === 4, 'recorrido por las 5 canciones');
+
+// --- aprender (24 pasos)
+call('aprender');
+for (let i = 0; i < 8; i++) call('note', 60 + i, 90, 2);
+for (let i = 0; i < 8; i++) call('note', 70 + i, 90, 2);
+for (let i = 0; i < 8; i++) { call('cc', 10, 20 + i, 2); call('cc', 11, 20 + i, 2); }
+const ap = fs.existsSync(raiz + '/patches/lpd8_map.json.test') && JSON.parse(fs.readFileSync(raiz + '/patches/lpd8_map.json.test'));
+ok(ap && ap.pads.length === 8 && ap.pads_b.length === 8 && ap.perillas.length === 8 && ap.pads_b[0].num === 70,
+   'aprender: 8 pads A + 8 pads B + 8 perillas guardados');
+try { fs.unlinkSync(raiz + '/patches/lpd8_map.json.test'); } catch (e) {}
+
+const malos = salidas.filter(s => s.some(x => typeof x === 'number' && !isFinite(x)));
+ok(malos.length === 0, 'sin NaN/Inf en ' + salidas.length + ' mensajes');
+ok(errores.length === 0, 'sin salidas fuera de rango');
+console.log(fallas ? `FALLAS: ${fallas}` : 'TODO OK');
+process.exit(fallas ? 1 : 0);

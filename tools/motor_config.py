@@ -35,6 +35,38 @@ def pivot(mask_path, kind):
     return [round(float(u), 4), round(float(v), 4)], [int(x0), int(y0), int(x1), int(y1)]
 
 
+def asignar_roles(d, tl, problems, key):
+    """Rol de cada tinta para las paletas: papel (la primera), linea, luz (crema) y, entre las demás,
+    masa = la que más se VE (cobertura visible, descontando lo que tapan las tintas de encima) y segunda."""
+    als = []
+    for t in tl:
+        m = d / "mascaras" / f"{t['nombre']}.png"
+        als.append(np.asarray(Image.open(m).convert("L").resize((256, 256))).astype(np.float32) / 255)
+    vis = []
+    for i, a in enumerate(als):
+        v = a.copy()
+        for b in als[i + 1:]:
+            v *= 1 - b
+        vis.append(float(v.mean()))
+    otras = []
+    for i, t in enumerate(tl):
+        t["visible_pct"] = round(vis[i] * 100, 1)
+        if i == 0:
+            # si el papel se ve mucho, funciona como las luces del dibujo (p. ej. Mi raíz, 12 %)
+            t["rol"] = "luz" if vis[i] > 0.05 else "papel"
+        elif t["tinta"] == "linea":
+            t["rol"] = "linea"
+        elif t["tinta"] == "crema":
+            t["rol"] = "luz"
+        else:
+            otras.append(i)
+    otras.sort(key=lambda i: -vis[i])
+    for n, i in enumerate(otras):
+        tl[i]["rol"] = "masa" if n == 0 else "segunda"
+    if not otras:
+        problems.append(f"{key}: sin tinta 'masa'")
+
+
 def main():
     M = json.loads((ROOT / "patches" / "movimientos.json").read_text())
     out = {"_nota": "GENERADO por tools/motor_config.py — no editar a mano (edita patches/movimientos.json).",
@@ -71,7 +103,16 @@ def main():
             ink = p.stem.split("_", 1)[1]
             tl.append({"nombre": p.stem, "archivo": p.relative_to(ROOT).as_posix(), "tinta": ink,
                        "color": pal.get(ink, [1, 1, 1])})
-        out["canciones"].append({"id": key, "titulo": cfg["titulo"], "escena": capas, "tintas": tl})
+        asignar_roles(d, tl, problems, key)
+        out["canciones"].append({"id": key, "titulo": cfg["titulo"], "guion": cfg.get("guion", ""),
+                                 "escena": capas, "tintas": tl})
+    lj = ROOT / "marca" / "logo.json"
+    if lj.exists():
+        lm = json.loads(lj.read_text())
+        out["logo"] = {"relleno": "marca/logo_relleno.png", "linea": "marca/logo_linea.png",
+                       "aspecto": lm["aspecto"], "ancho": lm["ancho"], "alto": lm["alto"]}
+    else:
+        problems.append("falta marca/logo.json (corre tools/marca.py)")
     (ROOT / "patches" / "canciones.json").write_text(json.dumps(out, indent=1, ensure_ascii=True) + "\n")
     for p in problems:
         print("AVISO:", p)

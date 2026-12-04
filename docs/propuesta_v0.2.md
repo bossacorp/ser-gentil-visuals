@@ -1,5 +1,7 @@
 # Propuesta v0.2 — ajustes tras la retroalimentación del artista
 
+**Estado:** fase 1 implementada el 3 dic (motor v0.2, pendiente de validar en Max: `docs/validacion_v0.2.md`). Decisiones del artista pendientes (§9).
+
 **Fecha:** 3 dic 2026 · **Parte de:** motor v0.1 (`patches/ser_gentil_motor.maxpat`), validado en la MacBook Pro
 (geometría exacta, 58–60 fps con 8 capas, LPD8 mapeado).
 Vistas previas en `docs/propuesta_v0.2/` (renders hechos fuera de Max con las capas reales).

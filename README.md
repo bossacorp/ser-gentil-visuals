@@ -4,9 +4,9 @@ Visuales en vivo para el concierto de reggae: arte de cada canción separado en 
 en tiempo real desde Max con un **Akai LPD8**.
 
 - Plan, cronograma y mapa de controles → [`PLAN.md`](PLAN.md)
-- **Propuesta v0.2** (retroalimentación del artista) → [`docs/propuesta_v0.2.md`](docs/propuesta_v0.2.md)
-- **Motor de visuales v0.1** → `patches/ser_gentil_motor.maxpat` · operación: [`docs/operacion.md`](docs/operacion.md) ·
-  validación pendiente: [`docs/validacion_v0.1.md`](docs/validacion_v0.1.md)
+- **Motor de visuales v0.2** → `patches/ser_gentil_motor.maxpat` · operación: [`docs/operacion.md`](docs/operacion.md) ·
+  validación pendiente: [`docs/validacion_v0.2.md`](docs/validacion_v0.2.md) · propuesta: [`docs/propuesta_v0.2.md`](docs/propuesta_v0.2.md)
+- Antes de cada commit: `bash tools/check.sh` (motor, simulador, shader, patch, archivos)
 
 ## Archivos pesados (bucket de GCS)
 
@@ -23,6 +23,7 @@ Requiere `gcloud` con sesión iniciada. En la sede no hace falta internet: Max l
 ## Estructura
 
 ```
+marca/                     logo Ser Gentil en máscaras blancas (relleno, línea) — tools/marca.py
 canciones/<nn_nombre>/     arte de cada canción listo para Max
   capas/escena/            00_cielo … 07_leon  (PNG 2048² con alfa; apiladas = arte completo)
   capas/tintas/            t1_papel … t5_oculta (una tinta del PSD por archivo)
@@ -30,8 +31,8 @@ canciones/<nn_nombre>/     arte de cada canción listo para Max
   preview/                 hoja de contacto, mapa de segmentación, original vs recompuesto
   paleta.json              colores medidos (hex, RGB y 0–1 para Max)
 patches/                   motor de Max: ser_gentil_motor.maxpat (generado por build_motor.py), motor.js,
-                           canciones.json (generado por tools/motor_config.py), movimientos.json,
-                           paletas.json, lpd8_map.json
+                           fx_sergentil.jxs (efectos), canciones.json (generado por tools/motor_config.py),
+                           movimientos.json, paletas.json, lpd8_map.json
 tools/separar_psd/         script que convierte un PSD en todo lo anterior
 tools/sim/                 simulador de motor.js fuera de Max + render de prueba de un cuadro
 docs/                      hojas de operación, notas de ensayo

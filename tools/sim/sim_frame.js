@@ -1,6 +1,7 @@
-// Corre el motor hasta un instante y vuelca el estado de cada slot en JSON (para render de prueba)
+// Corre motor.js (v0.2) hasta un instante y vuelca el estado de cada salida en JSON (para render_frame.py).
+// Uso: node tools/sim/sim_frame.js <raíz> <canción 0-4> <segundos> '<K1..K8 banco A>' '<K1..K8 banco B>' [pads: A4,B2,B6,...]
 const fs = require('fs'), vm = require('vm');
-const [raiz, cancion, segs, perillasJSON, extra] = process.argv.slice(2);
+const [raiz, cancion, segs, perA, perB, extra] = process.argv.slice(2);
 const salidas = []; let cargando = true;
 class File { constructor(p, m) { this.isopen = true; this.position = 0; this.buf = fs.readFileSync(p, 'latin1'); this.eof = this.buf.length; }
   readstring(n) { const s = this.buf.substr(this.position, n); this.position += s.length; return s; } close() {} }
@@ -9,11 +10,16 @@ const ctx = { File, post: () => {}, outlet: (o, ...a) => { if (cargando) { conso
   patcher: { filepath: raiz + '/patches/x.maxpat' }, Date: class { getTime() { return T; } }, Math, JSON, messagename: '' };
 vm.createContext(ctx); vm.runInContext(fs.readFileSync(raiz + '/patches/motor.js', 'utf8'), ctx); cargando = false;
 const call = (n, ...a) => { ctx.messagename = n; (ctx[n] || ctx.anything).apply(ctx, a); };
-call('init'); call('cancion', +cancion);
-JSON.parse(perillasJSON).forEach((v, k) => call('dial', k, v));
-(extra || '').split(',').filter(Boolean).forEach(p => call('note', 36 + (+p), 100, 1));
-for (let i = 0; i < segs * 60; i++) { T += 1000 / 60; call('bang'); }
+const correr = (s) => { for (let i = 0; i < Math.round(s * 60); i++) { T += 1000 / 60; call('bang'); } };
+call('init'); correr(0.1); call('cancion', +cancion); correr(2);
+JSON.parse(perA || '[]').forEach((v, k) => call('dial', 'A', k, v));
+JSON.parse(perB || '[]').forEach((v, k) => call('dial', 'B', k, v));
+(extra || '').split(',').filter(Boolean).forEach(p => { call('uipad', p[0], +p.slice(1) - 1); correr(0.4); });
+correr(+segs);
 const est = {};
 for (const s of salidas) { const o = s[0]; est[o] = est[o] || {};
-  if (s[1] === 'v') est[o][s[2]] = s.slice(3); else if (s[1] === 'm' && s[2] === 'importmovie') est[o].archivo = s[3]; else if (o >= 13) est[o][s[1]] = s.slice(2); }
+  if (s[1] === 'v') est[o][s[2]] = s.slice(3);
+  else if (s[1] === 'm' && s[2] === 'importmovie') est[o].archivo = s[3];
+  else if (s[1] === 'param') { est[o].param = est[o].param || {}; est[o].param[s[2]] = s[3]; }
+  else if (o >= 13) est[o][s[1]] = s.slice(2); }
 console.log(JSON.stringify(est));

@@ -1,42 +1,83 @@
 #!/usr/bin/env python3
 """
-build_motor.py — genera patches/ser_gentil_motor.maxpat (motor de visuales v0.1) con tools/maxpat_builder.py.
+build_motor.py — genera patches/ser_gentil_motor.maxpat (motor de visuales v0.2) con tools/maxpat_builder.py.
 
   python3 patches/build_motor.py
 
-El patch abre en modo presentación (interfaz del operador). En modo edición (⌘E) todos los
-cables están conectados y comentados por bloque. La lógica vive en patches/motor.js.
+v0.2: LPD8 en dos bancos (A escena · B viaje), efectos psicodélicos por shader, logo y cortinilla,
+interfaz nueva (panel "Ahora", bancos verde/rojo con descripciones, vista previa).
+
+Cadena de imagen (la misma que funcionó en función en The Hub, 2026-11-26):
+  capas (jit.gl.videoplane escena @transform_reset 1) → jit.gl.node escena @capture 1
+  → jit.gl.slab fx_sergentil.jxs → jit.gl.videoplane ser_gentil @transform_reset 2 → ventana
+  flash y negro se dibujan después del shader (no los afecta ningún efecto).
+El patch abre en modo presentación. La lógica vive en patches/motor.js.
 """
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "tools"))
+ROOT = HERE.parent
+sys.path.insert(0, str(ROOT / "tools"))
 from maxpat_builder import Patch  # noqa: E402
+import json  # noqa: E402
 
-CTX = "ser_gentil"
+CTX, NODO = "ser_gentil", "escena"
 N_ESC, N_TIN = 8, 5
-PADS = ["Negro", "Escena\nsegura", "Flash", "Aislar\nfiguras", "Modo\ntintas", "Mal\nregistro", "Tap\ntempo", "Sig.\npaleta"]
-KNOBS = [("K1_Encuadre", "Encuadre", 0.0), ("K2_Deriva", "Deriva", 0.3), ("K3_Figuras", "Figuras", 0.35),
-         ("K4_Destellos", "Destellos", 0.3), ("K5_Mecer", "Mecer", 0.3), ("K6_Eco", "Eco dub", 0.0),
-         ("K7_Paleta", "Paleta", 0.0), ("K8_Master", "Master", 1.0)]
-GREY = [0.72, 0.72, 0.72, 1.0]
+LOGO = json.loads((ROOT / "marca" / "logo.json").read_text())
+GRIS = [0.72, 0.72, 0.72, 1.0]
+BLANCO = [0.95, 0.95, 0.95, 1.0]
 
-p = Patch("Ser Gentil — motor de visuales v0.1", target=8, size=(1080, 720))
-p.title_block(pres_xy=(20, 10), subtitle="5 canciones · LPD8 · Max 9 (compatible con Max 8) · lógica en motor.js")
+PADS = {
+    "A": [("Negro", "Pánico: funde a negro / regresa"), ("Segura", "Todo a calma: efectos fuera, perillas a su valor base"),
+          ("Golpe", "Flash blanco; la fuerza del golpe es la intensidad"), ("Aislar", "Mantener: el entorno se oscurece, quedan las figuras"),
+          ("Tintas", "Escena ↔ tintas de serigrafía (recoloreables)"), ("Registro", "Golpe de mal registro: las tintas se desfasan"),
+          ("Tap", "Tap tempo: 2 o más golpes al pulso"), ("Paleta", "Siguiente paleta de la familia (K7 decide cuánto)")],
+    "B": [("Negro", "Pánico: igual que en el banco A"), ("Segura", "Todo a calma: igual que en el banco A"),
+          ("Caleido", "Caleidoscopio de 6 gajos que gira al tempo (con 4 = Prisma)"), ("Ondas", "La imagen ondula como agua (con 3 = Prisma)"),
+          ("Arcoíris", "El color gira según la luz"), ("Túnel", "Eco con giro, zoom y color: espiral"),
+          ("Logo", "Aparición del logo Ser Gentil (otra vez = se va)"), ("Familia", "Siguiente familia de paletas: Reggae · Pop · Compatibles")],
+}
+KNOBS = {
+    "A": [("Encuadre", "0 = arte completo · 1 = llena 16:9 con paneo", 0.0), ("Deriva", "Fondo, nubes, mar y rocas se desplazan", 0.3),
+          ("Figuras", "Flotar · respirar · bailar de los personajes", 0.35), ("Destellos", "Estrellas y fuego", 0.3),
+          ("Mecer", "Árbol, yuca, barco y lunas", 0.3), ("Eco", "Estelas (eco dub)", 0.0),
+          ("Paleta", "0 = colores originales · 1 = paleta elegida", 0.0), ("Master", "Brillo general · 0 = negro", 1.0)],
+    "B": [("Virar", "Gira el diorama: centro = quieto", 0.5), ("Separar", "Las capas se abren hacia el público", 0.0),
+          ("Fig ↔", "Mueve las figuras a izquierda/derecha (centro = su lugar)", 0.5),
+          ("Fig ↕", "Mueve las figuras arriba/abajo (centro = su lugar)", 0.5),
+          ("Viaje", "Cuánto de los efectos encendidos: 0 sutil · 1 clímax", 0.0), ("Velocidad", "Efectos ×0.5 … ×2 (centro = al tempo)", 0.5),
+          ("Tono", "Rotación de color de toda la imagen", 0.0), ("Master", "El mismo Master del banco A", 1.0)],
+}
+UI_SEL = ["dialA", "dialB", "ledA", "ledB", "titulo", "guion", "banco", "panelA", "panelB", "efectos", "paleta",
+          "swatch", "beat", "status", "menu", "cortauto"]
 
-# ------------------------------------------------------------------ paneles de presentación
-p.panel((20, 70, 330, 120), x=2000, y=60)
-p.panel((360, 70, 330, 120), x=2000, y=200)
-p.panel((20, 200, 330, 250), x=2000, y=340)
-p.panel((360, 200, 330, 250), x=2000, y=600)
-p.panel((700, 70, 360, 380), x=2000, y=860)
+p = Patch("Ser Gentil — motor de visuales v0.2", target=8, size=(1300, 860))
+
+
+def hint(bid, text):
+    for b in p.boxes:
+        if b["box"]["id"] == bid:
+            b["box"]["hint"] = text
+            return bid
+
+
+p.title_block(pres_xy=(20, 8), subtitle="LPD8 en dos bancos · banco A (verde) = escena · banco B (rojo) = viaje · "
+                                       "lógica en motor.js · efectos en fx_sergentil.jxs")
+
+# ------------------------------------------------------------------ paneles de presentación (fondo)
+p.panel((20, 60, 900, 122), x=2600, y=40)                           # AHORA
+p.panel((930, 60, 350, 300), x=2600, y=180)                         # SALIDA
+panelA = p.panel((20, 190, 445, 362), color=(0.12, 0.32, 0.16, 1.0), x=2600, y=500)
+panelB = p.panel((475, 190, 445, 362), color=(0.14, 0.09, 0.09, 1.0), x=2600, y=840)
+p.panel((930, 370, 350, 150), x=2600, y=1180)                       # CANCIÓN
+p.panel((930, 530, 350, 210), x=2600, y=1350)                       # TÉCNICO
 
 # ------------------------------------------------------------------ MOTOR (js)
-p.section("CONTROL: motor.js — canciones, LPD8, animación (ver patches/motor.js)", 30, 330, w=520)
-js = p.obj("js motor.js", 30, 360, w=520, io=(1, 20))
+p.section("CONTROL: motor.js — canciones, bancos del LPD8, animación, efectos (ver patches/motor.js)", 30, 330, w=640)
+js = p.obj("js motor.js", 30, 360, w=640, io=(1, 24))
 
-p.section("INICIO: carga configuración y la primera canción", 30, 60, w=360)
+p.section("INICIO: carga configuración, logo y la primera canción", 30, 60, w=420)
 lb = p.obj("loadbang", 30, 90)
 dfl = p.obj("deferlow", 30, 120)
 m_init = p.msg("init", 30, 150)
@@ -44,121 +85,205 @@ p.connect(lb, 0, dfl, 0); p.connect(dfl, 0, m_init, 0); p.connect(m_init, 0, js,
 m_on = p.msg("1", 120, 120)
 qm = p.obj("qmetro 16", 120, 150)
 p.connect(lb, 0, m_on, 0); p.connect(m_on, 0, qm, 0); p.connect(qm, 0, js, 0)
-p.comment("qmetro 16 = ~60 cuadros/s de animación", 200, 152, w=260, color=GREY)
+p.comment("qmetro 16 = ~60 cuadros/s de animación", 200, 152, w=260, color=GRIS)
 
-# ------------------------------------------------------------------ SALIDA: jit.world
-p.section("SALIDA: jit.world → proyector (arrastra la ventana y pantalla completa)", 1000, 60, w=480)
+# ------------------------------------------------------------------ SALIDA: mundo, nodo, shader
+p.section("SALIDA: jit.world → proyector (arrastra la ventana 'ser_gentil' y activa pantalla completa)", 1100, 40, w=560)
 world = p.obj(f"jit.world {CTX} @enable 1 @dim 1920 1080 @fsmenubar 0 @erase_color 0 0 0 1 @output_texture 1",
-              1000, 200)
-t_render = p.ui("toggle", 1000, 90, 24, 24, pres=(372, 104, 24, 24))
-m_render = p.msg("enable $1", 1000, 125)
-p.connect(t_render, 0, m_render, 0); p.connect(m_render, 0, world, 0)
-m_set1 = p.msg("set 1", 1060, 90)
-p.connect(lb, 0, m_set1, 0); p.connect(m_set1, 0, t_render, 0)
-p.comment("Render", 1030, 92, w=60, pres=(400, 106, 60, 20))
-t_fs = p.ui("toggle", 1120, 90, 24, 24, pres=(470, 104, 24, 24))
-m_fs = p.msg("fullscreen $1", 1120, 125)
-p.connect(t_fs, 0, m_fs, 0); p.connect(m_fs, 0, world, 0)
-p.comment("Pantalla completa", 1150, 92, w=120, pres=(498, 106, 120, 20))
-fps = p.ui("jit.fpsgui", 1300, 240, 80, 35, pres=(600, 100, 80, 30))
-p.connect(world, 0, fps, 0)
+              1100, 200, w=560)
+p.section("EFECTOS: las capas se dibujan en el nodo 'escena' → shader → pantalla (igual que en The Hub)", 1100, 250, w=620)
+nodo = p.obj(f"jit.gl.node {CTX} @name {NODO} @capture 1 @erase_color 0 0 0 1", 1100, 280, w=420, io=(1, 2))
+slab = p.obj(f"jit.gl.slab {CTX} @file fx_sergentil.jxs", 1100, 320, w=300)
+final = p.obj(f"jit.gl.videoplane {CTX} @transform_reset 2 @depth_enable 0 @blend_enable 0 @layer 1", 1100, 360, w=440)
+p.connect(nodo, 0, slab, 0)
+p.connect(slab, 0, final, 0)
+p.connect(js, 23, slab, 0)
+p.comment("param ondas / caleido / giro / prisma / arcoiris / tono / pulso / tiempo ← motor.js salida 23",
+          1420, 320, w=420, color=GRIS)
 p.connect(js, 17, world, 0)
-p.comment("SALIDA (proyector)", 1000, 30, w=200, pres=(370, 76, 300, 20), bold=True)
-p.comment("Arrastra la ventana 'ser_gentil' al proyector y activa pantalla completa (Esc la alterna).",
-          1000, 160, w=300, pres=(370, 140, 310, 40), size=10.0, color=GREY)
 
-# ------------------------------------------------------------------ CAPAS: escena y tintas
-p.section("CAPAS: js → [route m v] → m: jit.matrix (carga PNG) · v: jit.gl.videoplane (transformación y color)",
-          30, 420, w=700)
+t_render = p.ui("toggle", 1100, 90, 24, 24, pres=(942, 92, 22, 22))
+m_render = p.msg("enable $1", 1100, 125)
+p.connect(t_render, 0, m_render, 0); p.connect(m_render, 0, world, 0)
+m_set1 = p.msg("set 1", 1160, 90)
+p.connect(lb, 0, m_set1, 0); p.connect(m_set1, 0, t_render, 0)
+p.comment("Render", 1128, 92, w=60, pres=(966, 94, 60, 20), size=11.0)
+t_fs = p.ui("toggle", 1220, 90, 24, 24, pres=(1030, 92, 22, 22))
+hint(t_fs, "Pantalla completa en la pantalla donde esté la ventana 'ser_gentil' (Esc o tecla f la alterna)")
+m_fs = p.msg("fullscreen $1", 1220, 125)
+p.connect(t_fs, 0, m_fs, 0); p.connect(m_fs, 0, world, 0)
+p.comment("Pantalla completa", 1250, 92, w=120, pres=(1054, 94, 120, 20), size=11.0)
+fps = p.ui("jit.fpsgui", 1500, 90, 80, 35, pres=(1190, 88, 80, 30))
+p.connect(world, 0, fps, 0)
+p.comment("SALIDA (proyector)", 1100, 10, w=200, pres=(942, 66, 300, 20), bold=True)
+t_prev = p.ui("toggle", 1400, 90, 24, 24, pres=(942, 124, 22, 22))
+hint(t_prev, "Muestra aquí lo que sale al proyector. Cuesta algunos fps: apágala si hace falta.")
+p.comment("Vista previa (cuesta fps)", 1428, 92, w=170, pres=(966, 126, 200, 20), size=11.0)
+g_prev = p.obj("gate 1", 1400, 160)
+p.connect(t_prev, 0, g_prev, 0); p.connect(world, 0, g_prev, 1)
+pw = p.ui("jit.pwindow", 1400, 400, 320, 180, pres=(945, 152, 320, 180))
+p.connect(g_prev, 0, pw, 0)
+p.comment("Arrastra la ventana 'ser_gentil' al proyector y activa pantalla completa.",
+          1100, 160, w=280, pres=(942, 334, 330, 20), size=10.0, color=GRIS)
+
+# ------------------------------------------------------------------ CAPAS: escena y tintas (en el nodo)
+p.section("CAPAS (en el nodo 'escena'): js → [route m v] → m: jit.matrix (carga PNG) · v: jit.gl.videoplane",
+          30, 420, w=760)
 y = 450
-for k in range(N_ESC + N_TIN):
-    layer = 10 + k if k < N_ESC else 20 + (k - N_ESC)
+
+
+def capa(out, layer, w, h, etiqueta):
+    global y
     r = p.obj("route m v", 30, y)
-    mat = p.obj("jit.matrix 4 char 2048 2048", 130, y)
-    vp = p.obj(f"jit.gl.videoplane {CTX} @layer {layer} @blend_enable 1 @depth_enable 0 @enable 0 @interp 1", 340, y)
-    p.connect(js, k, r, 0)
-    p.connect(r, 0, mat, 0)
-    p.connect(r, 1, vp, 0)
-    p.connect(mat, 0, vp, 0)
-    lab = f"escena slot {k}" if k < N_ESC else f"tinta slot {k - N_ESC}"
-    p.comment(lab, 900, y, w=140, color=GREY)
+    mat = p.obj(f"jit.matrix 4 char {w} {h}", 130, y)
+    vp = p.obj(f"jit.gl.videoplane {NODO} @layer {layer} @blend_enable 1 @depth_enable 0 @transform_reset 1 "
+               f"@enable 0 @interp 1", 340, y)
+    p.connect(js, out, r, 0); p.connect(r, 0, mat, 0); p.connect(r, 1, vp, 0); p.connect(mat, 0, vp, 0)
+    p.comment(etiqueta, 1000, y, w=200, color=GRIS)
     y += 30
 
-p.section("EFECTOS: eco (cuadro anterior encima), marco, flash y negro — en este orden de capas", 30, y + 10, w=640)
+
+for k in range(N_ESC):
+    capa(k, 10 + k, 2048, 2048, f"escena slot {k}")
+for j in range(N_TIN):
+    capa(N_ESC + j, 20 + j, 2048, 2048, f"tinta slot {j}")
+
+p.section("EN EL NODO: eco/túnel (cuadro anterior encima), marco, cortinilla y logo", 30, y + 10, w=640)
 y += 40
-eco = p.obj(f"jit.gl.videoplane {CTX} @layer 40 @blend_enable 1 @depth_enable 0 @enable 0 @interp 1 @color 1 1 1 0", 340, y)
-p.connect(world, 0, eco, 0)
-p.connect(js, 13, eco, 0)
-p.comment("eco dub: textura de jit.world → plano semitransparente", 900, y, w=320, color=GREY)
+eco = p.obj(f"jit.gl.videoplane {NODO} @layer 40 @blend_enable 1 @depth_enable 0 @transform_reset 1 @enable 0 "
+            f"@interp 1 @color 1 1 1 0", 340, y)
+p.connect(world, 0, eco, 0); p.connect(js, 13, eco, 0)
+p.comment("eco dub / túnel: textura de jit.world → plano semitransparente", 1000, y, w=360, color=GRIS)
 y += 30
 for o, lab in ((18, "marco izq."), (19, "marco der.")):
-    g = p.obj(f"jit.gl.gridshape {CTX} @shape plane @layer 50 @blend_enable 1 @depth_enable 0 @lighting_enable 0 "
-              f"@color 0 0 0 1 @scale 2 2 1", 340, y)
+    g = p.obj(f"jit.gl.gridshape {NODO} @shape plane @layer 50 @blend_enable 1 @depth_enable 0 @lighting_enable 0 "
+              f"@transform_reset 1 @color 0 0 0 1 @scale 2 2 1", 340, y)
     p.connect(js, o, g, 0)
-    p.comment(lab + ": barra negra a un lado del arte cuadrado", 900, y, w=320, color=GREY)
+    p.comment(lab + ": barra negra a un lado del arte cuadrado", 1000, y, w=360, color=GRIS)
     y += 30
+g = p.obj(f"jit.gl.gridshape {NODO} @shape plane @layer 55 @blend_enable 1 @depth_enable 0 @lighting_enable 0 "
+          f"@transform_reset 1 @color 0 0 0 0 @scale 3 3 1 @enable 0", 340, y)
+p.connect(js, 22, g, 0)
+p.comment("cortinilla: fondo de color de marca (cambia con el beat)", 1000, y, w=360, color=GRIS)
+y += 30
+capa(20, 56, LOGO["ancho"], LOGO["alto"], "logo: línea y sombra")
+capa(21, 57, LOGO["ancho"], LOGO["alto"], "logo: relleno")
+
+p.section("DESPUÉS DEL SHADER (en la ventana): flash y negro — ningún efecto los toca", 30, y + 10, w=640)
+y += 40
 for o, (lab, col, layer) in ((14, ("flash", "1 1 1 0", 60)), (15, ("negro / master / cambio de canción", "0 0 0 1", 70))):
     g = p.obj(f"jit.gl.gridshape {CTX} @shape plane @layer {layer} @blend_enable 1 @depth_enable 0 @lighting_enable 0 "
-              f"@color {col} @scale 3 3 1", 340, y)
+              f"@transform_reset 1 @color {col} @scale 3 3 1", 340, y)
     p.connect(js, o, g, 0)
-    p.comment(lab, 900, y, w=320, color=GREY)
+    p.comment(lab, 1000, y, w=360, color=GRIS)
     y += 30
 
-# ------------------------------------------------------------------ INTERFAZ
-p.section("INTERFAZ: js salida 16 → perillas, estado, menú y luces de pads", 1000, 330, w=480)
-r_ui = p.obj("route dial status menu led", 1000, 360)
+# ------------------------------------------------------------------ INTERFAZ: ruteo de la salida 16
+p.section("INTERFAZ: js salida 16 → panel Ahora, bancos, diales, luces, paleta, estado", 1700, 40, w=520)
+r_ui = p.obj("route " + " ".join(UI_SEL), 1700, 70, w=640)
 p.connect(js, 16, r_ui, 0)
-r_dial = p.obj("route 0 1 2 3 4 5 6 7", 1000, 400)
-r_led = p.obj("route 0 1 2 3 4 5 6 7", 1300, 400)
-p.connect(r_ui, 0, r_dial, 0)
-p.connect(r_ui, 3, r_led, 0)
+U = {n: i for i, n in enumerate(UI_SEL)}
 
-# canción
-p.comment("CANCIÓN", 1500, 30, w=100, pres=(30, 76, 300, 20), bold=True)
-um = p.ui("umenu", 1500, 60, 300, 24, pres=(30, 100, 300, 24))
-p.connect(r_ui, 2, um, 0)
-pre_c = p.obj("prepend cancion", 1500, 95)
+
+def a_set(sel, dst, x, yy, pre="prepend set"):
+    pr = p.obj(pre, x, yy, w=110)
+    p.connect(r_ui, U[sel], pr, 0); p.connect(pr, 0, dst, 0)
+
+
+# --- AHORA
+p.comment("AHORA", 2600, 10, w=80, pres=(30, 64, 80, 18), size=10.0, bold=True, color=GRIS)
+titulo = p.comment("—", 1700, 120, w=520, h=36, pres=(30, 80, 520, 36), size=24.0, bold=True)
+a_set("titulo", titulo, 1700, 100)
+guion = p.comment("", 1700, 170, w=870, h=36, pres=(30, 118, 870, 36), size=11.0, color=GRIS)
+a_set("guion", guion, 1820, 100)
+banco = p.comment("BANCO A · ESCENA", 1700, 220, w=260, pres=(570, 66, 300, 22), size=13.0, bold=True)
+a_set("banco", banco, 1940, 100)
+beat = p.panel((880, 68, 20, 20), color=(0.3, 0.25, 0.1, 1.0), x=2240, y=100)
+a_set("beat", beat, 2060, 100, pre="prepend bgcolor")
+p.comment("Efectos:", 1700, 250, w=70, pres=(570, 92, 70, 20), size=11.0, color=GRIS)
+efectos = p.comment("sin efectos", 1780, 250, w=300, pres=(632, 92, 280, 20), size=11.0, bold=True)
+a_set("efectos", efectos, 2180, 100)
+p.comment("Paleta:", 1700, 280, w=60, pres=(30, 156, 60, 20), size=11.0, color=GRIS)
+paleta = p.comment("—", 1760, 280, w=300, pres=(86, 156, 300, 20), size=11.0, bold=True)
+a_set("paleta", paleta, 2300, 100)
+r_sw = p.obj("route 0 1 2 3 4", 2300, 140)
+p.connect(r_ui, U["swatch"], r_sw, 0)
+for i in range(5):
+    sw = p.panel((390 + i * 26, 156, 22, 18), color=(0.5, 0.5, 0.5, 1.0), x=2300 + i * 30, y=200)
+    pr = p.obj("prepend bgcolor", 2300 + i * 30, 170, w=28)
+    p.connect(r_sw, i, pr, 0); p.connect(pr, 0, sw, 0)
+p.comment("papel · masa · segunda · luz · línea", 2300, 230, w=220, pres=(526, 156, 260, 20), size=9.0, color=GRIS)
+
+# --- estado
+st = p.msg("", 1700, 320, w=600, pres=(20, 560, 900, 26))
+a_set("status", st, 2420, 100)
+
+# --- bancos: pads y perillas como en el LPD8 (pads 5–8 arriba, 1–4 abajo · K1–K4 arriba, K5–K8 abajo)
+a_set("panelA", panelA, 1700, 360, pre="prepend bgcolor")
+a_set("panelB", panelB, 1820, 360, pre="prepend bgcolor")
+r_dial = {"A": p.obj("route 0 1 2 3 4 5 6 7", 1700, 400), "B": p.obj("route 0 1 2 3 4 5 6 7", 1900, 400)}
+r_led = {"A": p.obj("route 0 1 2 3 4 5 6 7", 2100, 400), "B": p.obj("route 0 1 2 3 4 5 6 7", 2300, 400)}
+p.connect(r_ui, U["dialA"], r_dial["A"], 0); p.connect(r_ui, U["dialB"], r_dial["B"], 0)
+p.connect(r_ui, U["ledA"], r_led["A"], 0); p.connect(r_ui, U["ledB"], r_led["B"], 0)
+
+for bi, b in enumerate(("A", "B")):
+    ox = 20 + bi * 455                     # origen del panel en presentación
+    ex0 = 1700 + bi * 700                  # zona en la vista de edición
+    titulo_b = "BANCO A · ESCENA (luz verde)" if b == "A" else "BANCO B · VIAJE (luz roja)"
+    p.comment(titulo_b, ex0, 460, w=300, pres=(ox + 10, 196, 300, 20), size=12.0, bold=True, color=BLANCO)
+    p.comment("PADS", ex0, 480, w=60, pres=(ox + 10, 218, 60, 16), size=9.0, color=GRIS)
+    p.comment("PERILLAS", ex0 + 300, 480, w=80, pres=(ox + 228, 218, 80, 16), size=9.0, color=GRIS)
+    for k, (nombre, desc) in enumerate(PADS[b]):
+        col, top = k % 4, k >= 4
+        px, py = ox + 10 + col * 53, (236 if top else 316)
+        ex, ey = ex0 + col * 70, 500 + (0 if top else 120)
+        btn = p.ui("button", ex, ey, 36, 36, pres=(px, py, 36, 36))
+        hint(btn, f"{b}{k + 1} · {nombre}: {desc}")
+        pre = p.obj(f"prepend uipad {b} {k}", ex, ey + 40, w=68)
+        p.connect(btn, 0, pre, 0); p.connect(pre, 0, js, 0)
+        led = p.ui("toggle", ex + 40, ey, 12, 12, pres=(px + 38, py, 12, 12))
+        p.connect(r_led[b], k, led, 0)
+        p.comment(f"{k + 1} {nombre}", ex, ey + 62, w=60, pres=(px - 2, py + 37, 56, 34), size=9.5, color=BLANCO)
+    for k, (nombre, desc, init) in enumerate(KNOBS[b]):
+        col, row = k % 4, k // 4
+        px, py = ox + 226 + col * 54, 238 + row * 80
+        ex, ey = ex0 + 300 + col * 70, 500 + row * 120
+        d = p.dial(f"{b}{k + 1}_{nombre.replace(' ', '').replace('↔', 'H').replace('↕', 'V')}", nombre, ex, ey,
+                   pres=(px, py, 44, 48), lo=0.0, hi=1.0, init=init)
+        hint(d, f"{b} · K{k + 1} {nombre}: {desc}")
+        pre = p.obj(f"prepend dial {b} {k}", ex, ey + 52, w=68)
+        p.connect(d, 0, pre, 0); p.connect(pre, 0, js, 0)
+        ps = p.obj("prepend set", ex, ey + 76, w=68)
+        p.connect(r_dial[b], k, ps, 0); p.connect(ps, 0, d, 0)
+        p.comment(f"K{k + 1}", ex + 46, ey, w=26, pres=(px + 44, py + 2, 24, 16), size=9.0, color=GRIS)
+    # leyenda: qué hace cada control (lo mismo está en los hints)
+    ley = "\n".join([f"{k + 1} {n}: {d}" for k, (n, d) in enumerate(PADS[b])] +
+                    [f"K{k + 1} {n}: {d}" for k, (n, d, _) in enumerate(KNOBS[b])])
+    p.comment(ley, ex0, 760, w=430, h=150, pres=(ox + 10, 392, 428, 156), size=8.0, color=BLANCO)
+
+# --- canción y cortinilla
+p.comment("CANCIÓN", 1700, 940, w=100, pres=(942, 376, 300, 20), bold=True)
+um = p.ui("umenu", 1700, 970, 320, 24, pres=(942, 398, 326, 24))
+p.connect(r_ui, U["menu"], um, 0)
+pre_c = p.obj("prepend cancion", 1700, 1000)
 p.connect(um, 0, pre_c, 0); p.connect(pre_c, 0, js, 0)
-p.comment("Teclas: 1–5 canción · 0 negro · espacio flash · t tap · f pantalla completa (con esta ventana al frente)",
-          1500, 125, w=300, pres=(30, 130, 310, 50), size=10.0, color=GREY)
-kobj = p.obj("key", 1820, 60, io=(1, 4))
-pre_k = p.obj("prepend key", 1820, 95)
+t_cort = p.ui("toggle", 1700, 1030, 20, 20, pres=(942, 430, 20, 20))
+hint(t_cort, "Al cambiar de canción entra la cortinilla de Ser Gentil (en vez de negro)")
+pre_ca = p.obj("prepend cortauto", 1730, 1030)
+p.connect(t_cort, 0, pre_ca, 0); p.connect(pre_ca, 0, js, 0)
+a_set("cortauto", t_cort, 1850, 1030)
+p.comment("cortinilla en los cambios", 1760, 1060, w=170, pres=(966, 431, 170, 20), size=10.0)
+m_cort = p.msg("cortinilla", 1900, 1060, pres=(1150, 430, 110, 22))
+hint(m_cort, "Pone o quita la cortinilla de Ser Gentil (tecla c). Útil entre canciones.")
+p.connect(m_cort, 0, js, 0)
+p.comment("Teclas: 1–5 canción · 0 negro · espacio golpe · t tap · c cortinilla · l logo · p prisma · "
+          "b cambia de banco · f pantalla completa", 1700, 1090, w=330, pres=(942, 458, 330, 56), size=9.5, color=GRIS)
+kobj = p.obj("key", 2100, 970, io=(1, 4))
+pre_k = p.obj("prepend key", 2100, 1000)
 p.connect(kobj, 0, pre_k, 0); p.connect(pre_k, 0, js, 0)
 
-# estado
-st = p.msg("", 1000, 300, w=600, pres=(20, 460, 1040, 26))
-pre_st = p.obj("prepend set", 1000, 270)
-p.connect(r_ui, 1, pre_st, 0); p.connect(pre_st, 0, st, 0)
-
-# pads (como el LPD8: fila de arriba 5–8, fila de abajo 1–4)
-p.comment("LPD8 · PADS (clic = golpe)", 1500, 330, w=200, pres=(30, 206, 300, 20), bold=True)
-for k in range(8):
-    col = k % 4
-    row_top = k >= 4
-    px, py = 38 + col * 78, (232 if row_top else 338)
-    ex, ey = 1500 + col * 80, 360 + (0 if row_top else 110)
-    b = p.ui("button", ex, ey, 48, 48, pres=(px, py, 48, 48))
-    pre = p.obj(f"prepend uipad {k}", ex, ey + 55, w=78)
-    p.connect(b, 0, pre, 0); p.connect(pre, 0, js, 0)
-    led = p.ui("toggle", ex + 52, ey, 16, 16, pres=(px + 52, py, 16, 16))
-    p.connect(r_led, k, led, 0)
-    p.comment(f"{k + 1} · {PADS[k]}", ex, ey + 80, w=76, pres=(px - 4, py + 50, 78, 40), size=10.0)
-
-# perillas (como el LPD8: K1–K4 arriba, K5–K8 abajo)
-p.comment("LPD8 · PERILLAS (mouse o LPD8)", 1850, 330, w=220, pres=(370, 206, 300, 20), bold=True)
-for k, (longname, label, init) in enumerate(KNOBS):
-    col, row = k % 4, k // 4
-    px, py = 378 + col * 78, 236 + row * 104
-    ex, ey = 1850 + col * 80, 360 + row * 130
-    d = p.dial(longname, label, ex, ey, pres=(px, py, 44, 48), lo=0.0, hi=1.0, init=init)
-    pre = p.obj(f"prepend dial {k}", ex, ey + 55, w=78)
-    p.connect(d, 0, pre, 0); p.connect(pre, 0, js, 0)
-    ps = p.obj("prepend set", ex, ey + 80, w=78)
-    p.connect(r_dial, k, ps, 0); p.connect(ps, 0, d, 0)
-    p.comment(f"K{k + 1}", ex + 46, ey, w=30, pres=(px + 46, py + 2, 30, 18), size=10.0, color=GREY)
-
-# ------------------------------------------------------------------ MIDI
-p.section("MIDI: LPD8 → js (note/cc). El mapa vive en patches/lpd8_map.json", 30, 220, w=520)
+# ------------------------------------------------------------------ TÉCNICO: MIDI
+p.section("MIDI: LPD8 → js (note/cc). Mapa en patches/lpd8_map.json (pads A, pads B, perillas)", 30, 220, w=620)
 nin = p.obj("notein", 30, 250)
 pk_n = p.obj("pack 0 0 0", 30, 280)
 pre_n = p.obj("prepend note", 30, 305)
@@ -171,28 +296,26 @@ pre_cc = p.obj("prepend cc", 200, 305)
 for i in range(3):
     p.connect(cin, i, pk_c, i)
 p.connect(pk_c, 0, pre_cc, 0); p.connect(pre_cc, 0, js, 0)
-p.comment("MIDI · LPD8", 560, 220, w=200, pres=(710, 76, 340, 20), bold=True)
-p.port_menu("Puerto MIDI del LPD8 (vacío = todos)", [nin, cin], 560, 250, pres=(710, 118, 240, 22))
-m_apr = p.msg("aprender", 560, 360, pres=(710, 152, 80, 22))
+p.comment("TÉCNICO", 700, 220, w=200, pres=(942, 536, 200, 18), bold=True)
+p.port_menu("Puerto MIDI del LPD8 (vacío = todos)", [nin, cin], 700, 250, pres=(942, 574, 220, 22))
+m_apr = p.msg("aprender", 700, 360, pres=(1170, 574, 90, 22))
+hint(m_apr, "Pads del banco A (verde) 1–8, luego banco B (rojo) 1–8, luego perillas 1–8, en orden")
 p.connect(m_apr, 0, js, 0)
-m_rec = p.msg("init", 660, 360, pres=(800, 152, 120, 22))
+m_rec = p.msg("init", 800, 360, pres=(1170, 548, 90, 22))
+hint(m_rec, "Recarga canciones, paletas, logo y mapa del LPD8")
 p.connect(m_rec, 0, js, 0)
-p.comment("'aprender': toca pads 1–8 y gira perillas 1–8 en orden. 'init': recarga canciones, paletas y mapa.",
-          560, 390, w=360, pres=(710, 180, 340, 40), size=10.0, color=GREY)
-p.midi_monitor(x=560, y=470, pres=(710, 240))
-p.comment("Si un control no responde, compara lo que muestra el monitor con patches/lpd8_map.json o usa 'aprender'.",
-          560, 540, w=360, pres=(710, 290, 340, 40), size=10.0, color=GREY)
+p.midi_monitor(x=700, y=470, pres=(942, 606))
+p.comment("Si un control no responde: compara el monitor con patches/lpd8_map.json o usa 'aprender'. "
+          "Banco B esperado: notas 44–51.", 700, 540, w=360, pres=(942, 652, 330, 60), size=9.0, color=GRIS)
 
 # ------------------------------------------------------------------ CÓMO USAR
 p.usage_notes([
-    "1. Antes de abrir: en la raíz del repo corre  python3 tools/assets.py pull  (baja las capas del bucket).",
-    "2. Al abrir, carga la canción 1 y se ve en la ventana 'ser_gentil'. Arrástrala al proyector → 'Pantalla completa'.",
-    "3. Conecta el LPD8 por USB (Programa 1). Las perillas se 'toman' al pasar por su valor actual (ver la línea de estado).",
-    "4. PADS: 1 negro · 2 escena segura · 3 flash (fuerza del golpe) · 4 aislar figuras (mantener) · 5 tintas/escena · "
-    "6 mal registro · 7 tap tempo · 8 siguiente paleta (mezcla con K7).",
-    "5. PERILLAS: K1 encuadre · K2 deriva · K3 figuras · K4 destellos · K5 mecer · K6 eco dub · K7 paleta · K8 master.",
-    "6. Plan B: todo se opera con el mouse en esta ventana; tecla 0 = negro.  Más detalle: docs/operacion.md",
-], pres=(20, 495, 1040, 200), x=1500, y=700)
+    "Antes: en la raíz del repo  python3 tools/assets.py pull. Abre este patch desde patches/ (busca motor.js y fx_sergentil.jxs aquí).",
+    "Banco A (luz verde) = la escena de cada canción. Banco B (luz roja) = el viaje: efectos, virar, logo. Negro, Segura y Master, iguales en ambos.",
+    "Las perillas cambian con el banco y se 'toman' al pasar por su valor (la línea de estado lo indica). Todo entra y sale suave.",
+    "Viaje (B · K5) sube todos los efectos encendidos a la vez. Pads B3 + B4 juntos = Prisma. Tap tempo (A7) marca el pulso.",
+    "Detalle: docs/operacion.md · Validación: docs/validacion_v0.2.md",
+], pres=(20, 594, 900, 150), x=1700, y=1200)
 
 warnings = p.validate()
 for w in warnings:

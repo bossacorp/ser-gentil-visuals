@@ -11,10 +11,11 @@
   "titila": "parpadeo suave de opacidad; perilla 4 (Destellos)",
   "fuego": "parpadeo rápido de brillo y escala; perilla 4 (Destellos)"
  },
- "_campos": "mov = tipo; prof = 0 (lejos) … 1 (primer plano), escala el parallax; figura = true → se queda visible al 'Aislar figuras' (pad 4); pivote = base | centro (del recuadro de la máscara); pivote_px = [x, y] fijo en px sobre 2048",
+ "_campos": "guion = sugerencias que se muestran bajo el título (escribirlas con el artista); mov = tipo; prof = 0 (lejos) … 1 (primer plano), escala el parallax; figura = true → se queda visible al 'Aislar figuras' (pad 4); pivote = base | centro (del recuadro de la máscara); pivote_px = [x, y] fijo en px sobre 2048",
  "orden": ["01_densidad", "02_mi_raiz", "03_desierto", "04_cordon", "05_por_siempre"],
  "canciones": {
-  "01_densidad": {"titulo": "Densidad", "capas": {
+  "01_densidad": {"titulo": "Densidad", "guion": "BORRADOR · intro: Deriva baja, paleta Dub índigo · coro: Ondas + Viaje 0.5 · puente: Virar lento · cierre: Logo",
+   "capas": {
    "00_fondo":       {"mov": "parallax", "prof": 0.15},
    "01_mar_y_barca": {"mov": "parallax", "prof": 0.4},
    "02_auto":        {"mov": "flota",    "prof": 0.6},
@@ -22,7 +23,8 @@
    "04_perro":       {"mov": "respira",  "prof": 0.9, "figura": true},
    "05_mujer":       {"mov": "respira",  "prof": 0.9, "figura": true}
   }},
-  "02_mi_raiz": {"titulo": "Mi raíz", "capas": {
+  "02_mi_raiz": {"titulo": "Mi raíz", "guion": "BORRADOR · intro: Mecer 0.3 · coro: familia Reggae (Raíz) + Arcoíris · dub: Túnel con Eco · cierre: Aislar figuras (el perro)",
+   "capas": {
    "00_fondo": {"mov": "parallax", "prof": 0.15},
    "01_barco": {"mov": "mece",     "prof": 0.3, "pivote": "base"},
    "02_isla":  {"mov": "fijo",     "prof": 0.5},
@@ -30,14 +32,16 @@
    "04_luna":  {"mov": "mece",     "prof": 0.8, "pivote": "base"},
    "05_perro": {"mov": "respira",  "prof": 0.9, "figura": true}
   }},
-  "03_desierto": {"titulo": "Desierto", "capas": {
+  "03_desierto": {"titulo": "Desierto", "guion": "BORRADOR · intro: Atardecer, Destellos bajo · verso: Separar 0.3 · clímax: Caleidoscopio + Viaje 0.7 · cierre: Negro lento",
+   "capas": {
    "00_fondo":    {"mov": "parallax", "prof": 0.1},
    "01_calavera": {"mov": "fijo",     "prof": 0.4},
    "02_oso":      {"mov": "respira",  "prof": 0.6, "figura": true},
    "03_mujer":    {"mov": "respira",  "prof": 0.6, "figura": true},
    "04_rocas":    {"mov": "parallax", "prof": 1.0}
   }},
-  "04_cordon": {"titulo": "Cordón", "capas": {
+  "04_cordon": {"titulo": "Cordón", "guion": "BORRADOR · intro: Destellos (fuego) · coro: Tap tempo, la mujer baila · fiesta: Stickers/Logo + Fuego raíz · dub: Prisma",
+   "capas": {
    "00_fondo":        {"mov": "parallax", "prof": 0.1},
    "01_combi":        {"mov": "fijo",     "prof": 0.3},
    "02_reunion":      {"mov": "respira",  "prof": 0.5, "figura": true},
@@ -46,7 +50,8 @@
    "05_yuca":         {"mov": "mece",     "prof": 0.8, "pivote": "base"},
    "06_primer_plano": {"mov": "parallax", "prof": 1.0}
   }},
-  "05_por_siempre": {"titulo": "Por siempre", "capas": {
+  "05_por_siempre": {"titulo": "Por siempre", "guion": "BORRADOR · intro: Figuras flotando, Deriva 0.4 · coro: Raíz + Ondas · clímax: Túnel + Arcoíris · cierre: Cortinilla",
+   "capas": {
    "00_cielo":         {"mov": "fijo",     "prof": 0.0},
    "01_estrellas":     {"mov": "titila",   "prof": 0.05},
    "02_luna":          {"mov": "mece",     "prof": 0.2, "pivote_px": [98, 1745]},
