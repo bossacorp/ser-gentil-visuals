@@ -651,13 +651,14 @@ function bang() {
 
     // --- eco dub (A-K6) y túnel (B6): el cuadro anterior encima, más grande y girando
     var tun = cant("tunel");
-    var eco = Math.max(KA[5], 0.9 * tun);
+    var eco = Math.max(KA[5], 0.75 * tun);   // túnel: estela legible, sin volverse mancha
     if (eco > 0.01) {
-        e.tunelRot += dt * vel * tun * 12;
-        var ez = 1 + 0.015 * eco + 0.03 * tun;
+        // feedback: cada cuadro gira y agranda un poco el ANTERIOR; la espiral sale de la recursión.
+        // (un ángulo acumulado giraría el cuadro completo y dejaría ver las esquinas del marco)
+        var ez = 1 + 0.015 * eco + 0.05 * tun;
         enviar(O_ECO, ["enable", 1]);
         enviar(O_ECO, ["scale", r4(BASE * ASPECTO * ez), r4(BASE * ez), 1]);
-        enviar(O_ECO, ["rotatexyz", 0, 0, r4(0.4 * eco * ruido(t * 0.2) + e.tunelRot % 360)]);
+        enviar(O_ECO, ["rotatexyz", 0, 0, r4(0.4 * eco * ruido(t * 0.2) + 2.0 * tun * Math.min(vel, 1.5))]);
         enviar(O_ECO, ["color", 1, 1, 1, r4(0.92 * eco)]);
     } else {
         enviar(O_ECO, ["enable", 0]);
