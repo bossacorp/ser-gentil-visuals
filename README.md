@@ -4,6 +4,7 @@ Visuales en vivo para el concierto de reggae: arte de cada canción separado en 
 en tiempo real desde Max con un **Akai LPD8**.
 
 - Plan, cronograma y mapa de controles → [`PLAN.md`](PLAN.md)
+- **Propuesta v0.2** (retroalimentación del artista) → [`docs/propuesta_v0.2.md`](docs/propuesta_v0.2.md)
 - **Motor de visuales v0.1** → `patches/ser_gentil_motor.maxpat` · operación: [`docs/operacion.md`](docs/operacion.md) ·
   validación pendiente: [`docs/validacion_v0.1.md`](docs/validacion_v0.1.md)
 

@@ -1,0 +1,10 @@
+[
+ {"nombre": "Raíz", "familia": "Reggae · marca", "tintas": {"papel": "#0d0d0d", "crema": "#fec515", "vino": "#034e00", "gris": "#eb542b", "linea": "#0d0d0d"}},
+ {"nombre": "Fuego raíz", "familia": "Reggae · marca", "tintas": {"papel": "#120400", "crema": "#fec515", "vino": "#eb542b", "gris": "#034e00", "linea": "#1a0700"}},
+ {"nombre": "Oro", "familia": "Reggae · marca", "tintas": {"papel": "#1b1300", "crema": "#fff4cf", "vino": "#fec515", "gris": "#eb542b", "linea": "#034e00"}},
+ {"nombre": "Gentil rosa", "familia": "Pop · marca", "tintas": {"papel": "#202020", "crema": "#fec515", "vino": "#fe99fc", "gris": "#eb542b", "linea": "#202020"}},
+ {"nombre": "Rosa en verde", "familia": "Pop · marca", "tintas": {"papel": "#011a00", "crema": "#fe99fc", "vino": "#034e00", "gris": "#eb542b", "linea": "#000000"}},
+ {"nombre": "Dub índigo", "familia": "Compatibles", "tintas": {"papel": "#0a0f1f", "crema": "#8fd3ff", "vino": "#2c3e9e", "gris": "#1d4a5e", "linea": "#eaf4ff"}},
+ {"nombre": "Atardecer", "familia": "Compatibles", "tintas": {"papel": "#1d0f22", "crema": "#ffd38a", "vino": "#b3532f", "gris": "#5b3a6b", "linea": "#2a1633"}},
+ {"nombre": "Mar turquesa", "familia": "Compatibles", "tintas": {"papel": "#0b1d22", "crema": "#f2e3b3", "vino": "#1f6f78", "gris": "#c4563c", "linea": "#0f2a33"}}
+]
