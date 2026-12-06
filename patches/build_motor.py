@@ -52,7 +52,7 @@ KNOBS = {
 UI_SEL = ["dialA", "dialB", "ledA", "ledB", "titulo", "guion", "banco", "panelA", "panelB", "efectos", "paleta",
           "swatch", "beat", "status", "menu", "cortauto", "entauto", "previa"]
 
-p = Patch("Ser Gentil — motor de visuales v0.2", target=8, size=(1300, 860))
+p = Patch("Ser Gentil — motor de visuales v0.3", target=8, size=(1300, 860))
 
 
 def hint(bid, text):

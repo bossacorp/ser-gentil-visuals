@@ -1,4 +1,4 @@
-# Mapa de cables — Ser Gentil — motor de visuales v0.2
+# Mapa de cables — Ser Gentil — motor de visuales v0.3
 
 | # | Desde (outlet) | Hacia (inlet) |
 |---|---|---|

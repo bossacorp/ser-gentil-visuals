@@ -27,7 +27,7 @@
   "gridsnaponopen": 1,
   "toolbarvisible": 1,
   "boxanimatetime": 200,
-  "description": "Ser Gentil — motor de visuales v0.2",
+  "description": "Ser Gentil — motor de visuales v0.3",
   "digest": "",
   "tags": "",
   "style": "",
@@ -407,7 +407,7 @@
    {
     "box": {
      "maxclass": "comment",
-     "text": "Ser Gentil — motor de visuales v0.2",
+     "text": "Ser Gentil — motor de visuales v0.3",
      "patching_rect": [
       30,
       4,

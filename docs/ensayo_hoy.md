@@ -18,7 +18,7 @@ Desactivar notificaciones, protector de pantalla y actualizaciones. Cargador con
 Abre **solo un patch a la vez**.
 
 1. `patches/ser_gentil_motor.maxpat` → consola (⌘M): debe decir
-   `motor.js v0.2: raíz … · 5 canciones · 3 familias de paletas · logo`. Copia cualquier error rojo.
+   `motor.js v0.3: raíz … · 5 canciones · 3 familias de paletas · logo` (y el título del patch dice "v0.3"). Copia cualquier error rojo.
 2. ¿Se ve la canción 1 llenando exacto el alto? Si no, o si hay error de `jit.gl.slab`/`jit.gl.node`, ve al plan B.
 3. **Previa** (`v`): ¿se ve la entrevista a pantalla completa, sin sonido? Quítala (`v`): ¿entra la animación de la
    canción y se funde en las capas?

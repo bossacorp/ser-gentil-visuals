@@ -1,5 +1,5 @@
 /*
- * motor.js v0.2 — motor de visuales de Ser Gentil (objeto [js motor.js] en ser_gentil_motor.maxpat)
+ * motor.js v0.3 — motor de visuales de Ser Gentil (objeto [js motor.js] en ser_gentil_motor.maxpat)
  * JavaScript clásico de Max (ES5): funciona en Max 8 y Max 9.
  *
  * Lee (rutas relativas a la raíz del repo, calculada desde la ubicación del patch):
@@ -243,7 +243,7 @@ function init() {
     estado.cambioA = 1;
     cargar(0);
     sincronizarUI();
-    post("motor.js v0.2: raíz " + RAIZ + " · " + CANCIONES.length + " canciones · " + FAMILIAS.length + " familias de paletas" +
+    post("motor.js v0.3: raíz " + RAIZ + " · " + CANCIONES.length + " canciones · " + FAMILIAS.length + " familias de paletas" +
          (LOGO ? " · logo" : " · SIN logo") + "\n");
 }
 
