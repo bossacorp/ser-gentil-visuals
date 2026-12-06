@@ -1,11 +1,11 @@
-# Hoja de operación — motor v0.2
+# Hoja de operación — motor v0.3 (v0.2 + videos del artista)
 
 Patch: `patches/ser_gentil_motor.maxpat` · Lógica: `patches/motor.js` · Efectos: `patches/fx_sergentil.jxs`
 · Max 9 (también abre en Max 8).
 
 ## Antes de la función
 
-1. `git pull` y `python3 tools/assets.py pull` en la raíz del repo (baja y verifica las capas).
+1. `git pull` y `python3 tools/assets.py pull` en la raíz del repo (baja y verifica capas y **videos**, ~1 GB).
 2. Abrir `patches/ser_gentil_motor.maxpat` **desde la carpeta del repo** (el motor ubica imágenes, logo y shader
    a partir de dónde está el patch).
 3. Se abre la interfaz y la ventana `ser_gentil` con la canción 1. Arrastrarla al proyector → **Pantalla completa**
@@ -70,6 +70,7 @@ BANCO A · ESCENA (verde)                         BANCO B · VIAJE (rojo)
 | **B3 + B4 juntos** | **Prisma**: los colores se separan y se abren en cada beat (o tecla `p`) |
 | B5 Arcoíris | el color gira según la luz |
 | B6 Túnel | eco con giro, zoom y color: espiral (usa el mismo eco que A-K6) |
+| **B5 + B6 juntos** | **Recorrido**: la animación de la portada (ida y vuelta, en loop) cubre las capas; los efectos le aplican. Otra vez juntos = se va (o tecla `r`) |
 | B7 Logo | aparición del logo *Ser Gentil* con rebote (otra vez = se va) |
 | B8 Familia | siguiente familia de paletas: Reggae → Pop Ser Gentil → Compatibles |
 | K1 Virar | gira el diorama: cada capa se mueve según su profundidad (centro = quieto) |
@@ -103,10 +104,21 @@ en modo escena, la imagen se entona hacia la paleta. Se editan en `patches/palet
   **en cada beat** (lo de `AllLogos.mov`, al tempo). Con "cortinilla en los cambios" encendido, cada cambio de
   canción pasa por la cortinilla en vez de negro.
 
+## Videos del artista (v0.3)
+
+- **Previa** (botón *previa* o tecla `v`): antes del show, la entrevista (sin audio) y la animación de las portadas
+  en loop, a pantalla completa. Otra vez = se va con fundido de 1.5 s. Mientras está, todo lo demás sigue debajo.
+- **Entrada animada** (encendida por defecto): al cambiar de canción, después de la cortinilla suena la animación de
+  esa portada (8 s) y se funde en las capas. Durante la entrada el LPD8 ya funciona (lo verás al terminar). Segura
+  (pad 2) la acorta. Si algo se ve mal, apaga "entrada animada" en el panel CANCIÓN.
+- **Recorrido**: B5 + B6 juntos (ver arriba). Para un instrumental o un clímax.
+- **Arranque del show:** con la previa puesta, elige en el menú la primera canción del set (pasa por debajo). Al
+  quitar la previa (`v`), esa canción entra con su animación y se funde en las capas.
+
 ## Teclado (ventana del patch al frente)
 
 `1`–`5` canción · `0` negro · `espacio` golpe · `t` tap · `c` cortinilla · `l` logo · `p` prisma ·
-`b` cambia de banco (perillas) · `f` pantalla completa.
+`r` recorrido · `v` previa · `b` cambia de banco (perillas) · `f` pantalla completa.
 
 ## Movimiento por canción (homologado)
 

@@ -35,7 +35,7 @@ PADS = {
           ("Tap", "Tap tempo: 2 o más golpes al pulso"), ("Paleta", "Siguiente paleta de la familia (K7 decide cuánto)")],
     "B": [("Negro", "Pánico: igual que en el banco A"), ("Segura", "Todo a calma: igual que en el banco A"),
           ("Caleido", "Caleidoscopio de 6 gajos que gira al tempo (con 4 = Prisma)"), ("Ondas", "La imagen ondula como agua (con 3 = Prisma)"),
-          ("Arcoíris", "El color gira según la luz"), ("Túnel", "Eco con giro, zoom y color: espiral"),
+          ("Arcoíris", "El color gira según la luz (con 6 = Recorrido)"), ("Túnel", "Eco con giro, zoom y color: espiral (con 5 = Recorrido)"),
           ("Logo", "Aparición del logo Ser Gentil (otra vez = se va)"), ("Familia", "Siguiente familia de paletas: Reggae · Pop · Compatibles")],
 }
 KNOBS = {
@@ -50,7 +50,7 @@ KNOBS = {
           ("Tono", "Rotación de color de toda la imagen", 0.0), ("Master", "El mismo Master del banco A", 1.0)],
 }
 UI_SEL = ["dialA", "dialB", "ledA", "ledB", "titulo", "guion", "banco", "panelA", "panelB", "efectos", "paleta",
-          "swatch", "beat", "status", "menu", "cortauto"]
+          "swatch", "beat", "status", "menu", "cortauto", "entauto", "previa"]
 
 p = Patch("Ser Gentil — motor de visuales v0.2", target=8, size=(1300, 860))
 
@@ -75,7 +75,7 @@ p.panel((930, 530, 350, 210), x=2600, y=1350)                       # TÉCNICO
 
 # ------------------------------------------------------------------ MOTOR (js)
 p.section("CONTROL: motor.js — canciones, bancos del LPD8, animación, efectos (ver patches/motor.js)", 30, 330, w=640)
-js = p.obj("js motor.js", 30, 360, w=640, io=(1, 24))
+js = p.obj("js motor.js", 30, 360, w=640, io=(1, 27))
 
 p.section("INICIO: carga configuración, logo y la primera canción", 30, 60, w=420)
 lb = p.obj("loadbang", 30, 90)
@@ -168,6 +168,19 @@ p.comment("cortinilla: fondo de color de marca (cambia con el beat)", 1000, y, w
 y += 30
 capa(20, 56, LOGO["ancho"], LOGO["alto"], "logo: línea y sombra")
 capa(21, 57, LOGO["ancho"], LOGO["alto"], "logo: relleno")
+
+p.section("VIDEOS (v0.3): js → [route m v] → m: jit.movie (read/start/stop/frame) · v: jit.gl.videoplane", 30, y + 10, w=760)
+y += 40
+for out, layer, lab in ((24, 30, "video ENTRADA de la canción (8 s)"), (25, 31, "video RECORRIDO de la portada (loop)"),
+                        (26, 58, "video PREVIA antes del show (entrevista + portadas, 16:9)")):
+    r = p.obj("route m v", 30, y)
+    mov = p.obj(f"jit.movie @output_texture 1 @drawto {CTX} @autostart 0 @loop 0 @vol 0", 130, y, w=200, io=(1, 2))
+    vp = p.obj(f"jit.gl.videoplane {NODO} @layer {layer} @blend_enable 1 @depth_enable 0 @transform_reset 1 "
+               f"@enable 0 @interp 1", 340, y)
+    p.connect(js, out, r, 0); p.connect(r, 0, mov, 0); p.connect(r, 1, vp, 0); p.connect(mov, 0, vp, 0)
+    p.connect(qm, 0, mov, 0)
+    p.comment(lab, 1000, y, w=360, color=GRIS)
+    y += 30
 
 p.section("DESPUÉS DEL SHADER (en la ventana): flash y negro — ningún efecto los toca", 30, y + 10, w=640)
 y += 40
@@ -276,8 +289,19 @@ p.comment("cortinilla en los cambios", 1760, 1060, w=170, pres=(966, 431, 170, 2
 m_cort = p.msg("cortinilla", 1900, 1060, pres=(1150, 430, 110, 22))
 hint(m_cort, "Pone o quita la cortinilla de Ser Gentil (tecla c). Útil entre canciones.")
 p.connect(m_cort, 0, js, 0)
-p.comment("Teclas: 1–5 canción · 0 negro · espacio golpe · t tap · c cortinilla · l logo · p prisma · "
-          "b cambia de banco · f pantalla completa", 1700, 1090, w=330, pres=(942, 458, 330, 56), size=9.5, color=GRIS)
+t_ent = p.ui("toggle", 1700, 1120, 20, 20, pres=(942, 454, 20, 20))
+hint(t_ent, "Al cambiar de canción suena la animación de la portada (8 s) y se funde en las capas")
+pre_ea = p.obj("prepend entauto", 1730, 1120)
+p.connect(t_ent, 0, pre_ea, 0); p.connect(pre_ea, 0, js, 0)
+a_set("entauto", t_ent, 1850, 1120)
+p.comment("entrada animada", 1760, 1120, w=170, pres=(966, 455, 170, 20), size=10.0)
+m_pre = p.msg("previa", 1900, 1120, pres=(1150, 454, 110, 22))
+hint(m_pre, "Antes del show: entrevista (sin audio) + animación de portadas en loop. Otra vez = se quita.")
+p.connect(m_pre, 0, js, 0)
+t_pre = p.ui("toggle", 2020, 1120, 16, 16, pres=(1262, 457, 14, 14))
+a_set("previa", t_pre, 2050, 1150)
+p.comment("Teclas: 1–5 canción · 0 negro · espacio golpe · t tap · c cortinilla · l logo · p prisma · r recorrido · "
+          "v previa · b banco · f pantalla completa", 1700, 1090, w=330, pres=(942, 478, 330, 40), size=9.0, color=GRIS)
 kobj = p.obj("key", 2100, 970, io=(1, 4))
 pre_k = p.obj("prepend key", 2100, 1000)
 p.connect(kobj, 0, pre_k, 0); p.connect(pre_k, 0, js, 0)

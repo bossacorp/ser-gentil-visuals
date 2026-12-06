@@ -27,7 +27,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CANCIONES = ROOT / "canciones"
 LOCK = ROOT / "assets.lock.json"
-HEAVY = ("capas", "mascaras", "fuente")
+HEAVY = ("capas", "mascaras", "fuente", "video")
+VIDEOS = ROOT / "videos"          # videos/ (previa.mp4); videos/fuente/ queda solo en el bucket
 HEAVY_EXT = {".png", ".psd", ".psb", ".zip", ".mov", ".mp4"}
 
 
@@ -40,6 +41,10 @@ def bucket():
 
 
 def heavy_files(song=None):
+    if not song and VIDEOS.exists():
+        for f in sorted(VIDEOS.glob("*")):
+            if f.is_file() and f.suffix.lower() in HEAVY_EXT:
+                yield f
     songs = [CANCIONES / song] if song else sorted(p for p in CANCIONES.iterdir() if p.is_dir())
     for s in songs:
         for sub in HEAVY:
@@ -95,6 +100,9 @@ def rsync(src, dst):
 
 def cmd_push(song=None):
     b = bucket()
+    if not song and VIDEOS.exists():
+        for f in VIDEOS.glob("*.mp4"):
+            subprocess.run(["gcloud", "storage", "cp", str(f), f"{b}/videos/{f.name}"], check=True)
     songs = [song] if song else [p.name for p in sorted(CANCIONES.iterdir()) if p.is_dir()]
     for s in songs:
         for sub in HEAVY:
@@ -106,7 +114,12 @@ def cmd_push(song=None):
 def cmd_pull(song=None):
     b = bucket()
     lock = json.loads(LOCK.read_text())
-    songs = sorted({k.split("/")[1] for k in lock})
+    songs = sorted({k.split("/")[1] for k in lock if k.startswith("canciones/")})
+    if not song:
+        for k in lock:
+            if k.startswith("videos/"):
+                VIDEOS.mkdir(exist_ok=True)
+                subprocess.run(["gcloud", "storage", "cp", f"{b}/{k}", str(ROOT / k)], check=True)
     for s in ([song] if song else songs):
         for sub in HEAVY:
             if any(k.startswith(f"canciones/{s}/{sub}/") for k in lock):

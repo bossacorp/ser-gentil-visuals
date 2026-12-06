@@ -1,6 +1,6 @@
 # Lista de cortes para la v0.3 — videos del artista
 
-**Estado:** propuesta para validar con el artista **antes** de integrar (6 dic 2026).
+**Estado (6 dic):** aprobada. Integrado para la función de hoy: A1 entradas, A2 recorrido (B5 + B6 juntos), A3 + B1 previa (entrevista completa sin audio, con el tramo "HUB", + portadas). Pendiente: frases sueltas (transcripción) e inserto del desierto. Los artistas son el entrevistado y el hombre del desierto.
 Fuentes en `gs://ser-gentil-bucket/ser-gentil-visuals/videos/fuente/`. Imágenes de apoyo en `docs/cortes_v0.3/`.
 
 ## Lo que llegó

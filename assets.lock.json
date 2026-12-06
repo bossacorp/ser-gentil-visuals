@@ -87,6 +87,14 @@
   "sha256": "3ab4909bc634aff0a8f821a4a89ca5dcae5f90b53a07c81a94a272c104b70ea7",
   "bytes": 1781729
  },
+ "canciones/01_densidad/video/entrada.mp4": {
+  "sha256": "dae34ab3a78244935949f7f954ad3c81ae2a012952a2fba83ec7af6b0505d5b1",
+  "bytes": 9896564
+ },
+ "canciones/01_densidad/video/recorrido.mp4": {
+  "sha256": "54fd85b7e0c8c313a618cc805030e722baa021eedd84760bd92dc8badf1a6604",
+  "bytes": 118538429
+ },
  "canciones/02_mi_raiz/capas/escena/00_fondo.png": {
   "sha256": "ff63242b9ae00abe7b2da9d54d7ab429830132c535c9a3f99a5dcc876e4d266b",
   "bytes": 3902364
@@ -175,6 +183,14 @@
   "sha256": "dd3418a65896db1c5a37228f8bf7af444db90bd45f9fbebaa2b82c753d9b33dc",
   "bytes": 1578095
  },
+ "canciones/02_mi_raiz/video/entrada.mp4": {
+  "sha256": "2781cd3521a26f09534efe568dc4ef4d2f41197884f1b24c88a929f0fabe4f5b",
+  "bytes": 10339488
+ },
+ "canciones/02_mi_raiz/video/recorrido.mp4": {
+  "sha256": "85c10403680fe34fd9fe588f9b3a9a4fa071567c0c8d8649cfeefc15e5cd2d96",
+  "bytes": 101863982
+ },
  "canciones/03_desierto/capas/escena/00_fondo.png": {
   "sha256": "b48f56f1ea46887089a13a620bcc077bec3e344394a60d85de4b0f0d897586ff",
   "bytes": 3890005
@@ -254,6 +270,14 @@
  "canciones/03_desierto/mascaras/t5_linea.png": {
   "sha256": "637b93be0924902cf975ad8fd2fd3a87bd29c510b0307996be5a762a9451300c",
   "bytes": 813222
+ },
+ "canciones/03_desierto/video/entrada.mp4": {
+  "sha256": "8b8bb64b2344cb21091a91a7ced079d4479d361eca3997e201ca2dccaa776a25",
+  "bytes": 15757067
+ },
+ "canciones/03_desierto/video/recorrido.mp4": {
+  "sha256": "fcf55dad9355ef78329c28d333b7109db0c530ef55d79ec67049552ca385a4af",
+  "bytes": 133062929
  },
  "canciones/04_cordon/capas/escena/00_fondo.png": {
   "sha256": "a716cbf2d681e689e6986cfa960531d63e3dbf816d7e9db3919b045037d233ef",
@@ -350,6 +374,14 @@
  "canciones/04_cordon/mascaras/t5_linea.png": {
   "sha256": "7f171e6f9c29fa02eab85b3232447cf230fa0a3a7fdaccd5006cc091640189ed",
   "bytes": 1453467
+ },
+ "canciones/04_cordon/video/entrada.mp4": {
+  "sha256": "e4a59b07ffe92f2875e1ab3b219453fa8a033a7db63bc988880b81710d49cc49",
+  "bytes": 10768650
+ },
+ "canciones/04_cordon/video/recorrido.mp4": {
+  "sha256": "4d88cfd36d0e726420c19d155c43cf0ac58a70dc10108d4b6095c879265bc277",
+  "bytes": 153737727
  },
  "canciones/05_por_siempre/capas/escena/00_cielo.png": {
   "sha256": "bb5cc1bbeebc3f1caeb7de203643777c6d2bcda7c3080b765b0c532da2c885da",
@@ -450,5 +482,17 @@
  "canciones/05_por_siempre/mascaras/t4_linea.png": {
   "sha256": "d501d4b24dfdefbdddc59a7fa8f5d95b454feb3b504c045573776b71df4540e1",
   "bytes": 836607
+ },
+ "canciones/05_por_siempre/video/entrada.mp4": {
+  "sha256": "4670a1c8d4766b0d2617e1244f423ae0c1fbc1cc45347b09acf0a9bd85fe97c8",
+  "bytes": 14656287
+ },
+ "canciones/05_por_siempre/video/recorrido.mp4": {
+  "sha256": "491ce50d30b21369adf424a6020fc02fb5bb99089af3962d18b1c9c1d22e57cc",
+  "bytes": 72818177
+ },
+ "videos/previa.mp4": {
+  "sha256": "04e0b11b77e20f99214aa19ad14ea43f7a20d61d5d0c13e8af9e16f1d861ae2f",
+  "bytes": 306770398
  }
 }

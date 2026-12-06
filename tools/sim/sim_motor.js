@@ -18,7 +18,7 @@ const ctx = { File, post: (s) => process.stdout.write('[post] ' + s),
                          if (o < 0 || o >= ctx.outlets) errores.push('outlet fuera de rango ' + o);
                          salidas.push([o].concat(a.flat())); },
   patcher: { filepath: raiz + '/patches/ser_gentil_motor.maxpat' }, Date: class { getTime() { return T; } }, Math, JSON, messagename: '' };
-ctx.outlets = 24;
+ctx.outlets = 27;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(raiz + '/patches/motor.js', 'utf8'), ctx);
 cargando = false;
@@ -94,6 +94,36 @@ ok(!ev('estado.tintas') && !ev('estado.fx.prisma.on') && Math.abs(ev('P.B[4].v')
 call('dial', 'B', 0, 1); call('dial', 'B', 1, 1); call('dial', 'B', 2, 1); call('dial', 'B', 3, 1);
 for (let i = 0; i < 5; i++) { call('cancion', i); correr(2.5); }
 ok(ev('actual') === 4, 'recorrido por las 5 canciones');
+
+
+// --- v0.3: videos
+const hayVideos = fs.existsSync(raiz + '/canciones/04_cordon/video/entrada.mp4') && fs.existsSync(raiz + '/canciones/04_cordon/video/recorrido.mp4');
+if (hayVideos) {
+  call('note', 37, 100, 1); correr(1.5);                 // segura
+  call('cancion', 3); correr(0.5);
+  ok(salidas.some(s => s[0] === 24 && s[2] === 'read') && ev('estado.ent.on') === true, 'cambio de canción: lee la entrada y la prepara');
+  ok(ev('estado.ent.corre') === false, 'la entrada espera detrás de la cortinilla');
+  correr(1.5);
+  ok(ev('estado.ent.corre') === true, 'la entrada corre cuando se va la cortinilla');
+  const ve = ultimo(24, 'color'); ok(ve && ve[6] === 1, 'video de entrada visible al 100 %');
+  correr(7.5);
+  ok(ev('estado.ent.on') === false && ultimo(24, 'enable')[3] === 0, 'a los 8 s la entrada se fundió en las capas y se detuvo');
+  call('note', 48, 100, 1); T += 100; call('note', 49, 100, 1); correr(1.5);
+  ok(ev('estado.rec.on') === true && !ev('estado.fx.arcoiris.on') && !ev('estado.fx.tunel.on'), 'B5 + B6 juntos = Recorrido (sin arcoíris ni túnel)');
+  const vr = ultimo(25, 'color'); ok(vr && vr[6] > 0.99, 'recorrido visible');
+  call('note', 48, 100, 1); correr(0.6);
+  ok(ev('estado.fx.arcoiris.on') === true && ev('estado.rec.on') === true, 'B5 solo = Arcoíris (encima del recorrido)');
+  call('note', 46, 100, 1); call('note', 49, 100, 1); correr(0.6);
+  ok(ev('estado.fx.caleido.on') && ev('estado.fx.tunel.on'), 'B3 y luego B6 (no son pareja): se disparan los dos');
+  call('note', 37, 100, 1); correr(1.5);
+  ok(!ev('estado.rec.on') && ultimo(25, 'enable')[3] === 0, 'Segura quita el recorrido con fundido');
+  call('key', 118); correr(2);
+  const vp = ultimo(26, 'scale'); ok(ev('estado.pre.a') === 1 && vp && Math.abs(vp[3] / vp[4] - 1920 / 1080) < 0.01, 'previa (tecla v): visible y 16:9');
+  call('key', 118); correr(0.2); ok(ev('estado.ent.on') && ev('estado.ent.corre'), 'al quitar la previa, la canción entra con su animación');
+  correr(2); ok(ultimo(26, 'enable')[3] === 0, 'previa se quita con fundido');
+  call('entauto', 0); call('cancion', 1); correr(2.5); ok(ev('estado.ent.on') === false, 'con "entrada animada" apagada no hay entrada');
+  call('entauto', 1);
+} else console.log('  (sin videos locales: pruebas de video omitidas)');
 
 // --- aprender (24 pasos)
 call('aprender');

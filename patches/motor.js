@@ -12,7 +12,7 @@
  *   A · ESCENA   pads: 1 Negro · 2 Segura · 3 Golpe · 4 Aislar · 5 Tintas · 6 Registro · 7 Tap · 8 Paleta
  *                perillas: Encuadre · Deriva · Figuras · Destellos · Mecer · Eco · Paleta · Master
  *   B · VIAJE    pads: 1 Negro · 2 Segura · 3 Caleidoscopio · 4 Ondas · 5 Arcoíris · 6 Túnel · 7 Logo · 8 Familia
- *                (3 y 4 juntos = Prisma)
+ *                (3 y 4 juntos = Prisma · 5 y 6 juntos = Recorrido animado de la portada)
  *                perillas: Virar · Separar · Figuras ↔ · Figuras ↕ · Viaje · Velocidad · Tono · Master
  *   Negro, Segura y Master son iguales en ambos bancos.
  *
@@ -25,6 +25,14 @@
  *   0–7 capas de escena · 8–12 tintas   ("m ..." → jit.matrix, "v ..." → jit.gl.videoplane, vía [route m v])
  *   13 eco (feedback) · 14 flash · 15 negro · 16 interfaz · 17 jit.world · 18–19 marco izq./der.
  *   20 logo línea · 21 logo relleno ([route m v]) · 22 fondo de cortinilla · 23 shader (param ...)
+ *   24 video ENTRADA · 25 video RECORRIDO · 26 video PREVIA  ([route m v]: m → jit.movie, v → jit.gl.videoplane)
+ *
+ * Videos (v0.3, animación de portadas del artista):
+ *   entrada   canciones/<id>/video/entrada.mp4   8 s; suena sola al cambiar de canción (tras la cortinilla) y se
+ *             funde en las capas. Interruptor "entrada animada" (mensaje entauto 0|1).
+ *   recorrido canciones/<id>/video/recorrido.mp4 ida y vuelta por la portada, en loop; B5 + B6 juntos (o tecla r).
+ *   previa    videos/previa.mp4                  entrevista (sin audio) + portadas, en loop; tecla v o botón.
+ *   Si falta un archivo, se omite sin romper nada (aviso en la consola).
  *
  * Geometría: las capas usan @transform_reset 1 (alto de la ventana = −1..1, ancho = ±aspecto),
  * la misma convención que funcionó en The Hub. BASE = 1 → el arte llena exacto el alto.
@@ -32,11 +40,12 @@
 
 autowatch = 1;
 inlets = 1;
-outlets = 24;
+outlets = 27;
 
 var N_ESC = 8, N_TIN = 5;
 var O_ECO = 13, O_FLASH = 14, O_NEGRO = 15, O_UI = 16, O_WORLD = 17, O_MARCO_I = 18, O_MARCO_D = 19;
-var O_LOGO_L = 20, O_LOGO_R = 21, O_CORT = 22, O_FX = 23;
+var O_LOGO_L = 20, O_LOGO_R = 21, O_CORT = 22, O_FX = 23, O_V_ENT = 24, O_V_REC = 25, O_V_PRE = 26;
+var ENTRADA_S = 8.0, ENTRADA_FUNDE = 1.5;   // duración del clip de entrada y del fundido a las capas
 
 var BASE = 1.0;
 var ASPECTO = 1920 / 1080;
@@ -66,6 +75,7 @@ var CANCIONES = [];
 var FAMILIAS = [];
 var LOGO = null;
 var MAPA = null;
+var VIDEOS = {previa: null};
 
 var P = {A: [], B: []};   // perillas por banco: {v, t, pegado, ultimo}; B[7] es el mismo objeto que A[7]
 var actual = -1;
@@ -120,6 +130,12 @@ function leerJSON(rel) {
     if (t === null) { post("motor.js: no pude leer " + RAIZ + "/" + rel + "\n"); return null; }
     try { return JSON.parse(t); } catch (e) { post("motor.js: JSON inválido en " + rel + ": " + e + "\n"); return null; }
 }
+function existe(rel) {
+    var f = new File(RAIZ + "/" + rel, "read");
+    var ok = f.isopen;
+    if (ok) f.close();
+    return ok;
+}
 function escribirTexto(rel, texto) {
     var f = new File(RAIZ + "/" + rel, "write", "TEXT");
     if (!f.isopen) { post("motor.js: no pude escribir " + rel + "\n"); return false; }
@@ -162,6 +178,9 @@ function reiniciarEstado() {
         pantalla: 0,
         fx: {}, combo: null, giroK: 0, tiempoFx: 0, tunelRot: 0,
         logo: {on: false, a: 0, t0: 0},
+        ent: {on: false, a: 0, t: 0, corre: false}, entAuto: true,
+        rec: {on: false, a: 0, corre: false},
+        pre: {on: false, a: 0, corre: false},
         cort: {manual: false, auto: false, a: 0}, cortAuto: true
     };
     for (var j = 0; j < N_TIN; j++) estado.rr.push([0, 0]);
@@ -175,6 +194,8 @@ function sincronizarUI() {
     mostrarPaleta();
     mostrarEfectos();
     ui("cortauto", estado.cortAuto ? 1 : 0);
+    ui("entauto", estado.entAuto ? 1 : 0);
+    ui("previa", estado.pre.on ? 1 : 0);
 }
 
 function init() {
@@ -214,6 +235,9 @@ function init() {
         forzar(O_LOGO_L, ["m", "importmovie", RAIZ + "/" + LOGO.linea]); forzar(O_LOGO_L, ["m", "bang"]);
         forzar(O_LOGO_R, ["m", "importmovie", RAIZ + "/" + LOGO.relleno]); forzar(O_LOGO_R, ["m", "bang"]);
     }
+    VIDEOS = {previa: existe("videos/previa.mp4") ? "videos/previa.mp4" : null};
+    if (VIDEOS.previa) { forzar(O_V_PRE, ["m", "read", RAIZ + "/" + VIDEOS.previa]); forzar(O_V_PRE, ["m", "loop", 1]); }
+    else post("motor.js: falta videos/previa.mp4 (python3 tools/assets.py pull)\n");
     actual = -1;
     estado.cambio = null;
     estado.cambioA = 1;
@@ -253,6 +277,16 @@ function cargar(i) {
             forzar(N_ESC + j, ["v", "enable", 0]);
         }
     }
+    // videos de la canción (se leen detrás de la cortinilla)
+    var ve = "canciones/" + s.id + "/video/entrada.mp4", vr = "canciones/" + s.id + "/video/recorrido.mp4";
+    s.vEnt = existe(ve) ? ve : null;
+    s.vRec = existe(vr) ? vr : null;
+    if (!s.vEnt || !s.vRec) post("motor.js: " + s.id + " sin video de " + (!s.vEnt ? "entrada " : "") + (!s.vRec ? "recorrido" : "") + "\n");
+    var e = estado;
+    e.rec.on = false; e.rec.a = 0; e.rec.corre = false;
+    forzar(O_V_REC, ["m", "stop"]); forzar(O_V_REC, ["v", "enable", 0]);
+    if (s.vRec) { forzar(O_V_REC, ["m", "read", RAIZ + "/" + s.vRec]); forzar(O_V_REC, ["m", "loop", 1]); }
+    prepararEntrada(s, actual >= 0 && !estado.pre.on);   // con previa puesta, la entrada se deja para cuando se quite
     actual = i;
     uiForzar("menu", "set", i);
     uiForzar("titulo", (i + 1) + ". " + s.titulo);
@@ -266,7 +300,27 @@ function cancion(i) {
     estado.cambio = {etapa: "sale", a: i, t: 0};
 }
 
+// entrada animada: se lee y queda en el primer cuadro; bang() la arranca cuando ya no hay cortinilla/negro encima
+function prepararEntrada(s, si) {
+    var e = estado;
+    forzar(O_V_ENT, ["m", "stop"]);
+    e.ent.on = false; e.ent.a = 0; e.ent.corre = false;
+    if (si && s.vEnt && e.entAuto) {
+        forzar(O_V_ENT, ["m", "read", RAIZ + "/" + s.vEnt]); forzar(O_V_ENT, ["m", "loop", 0]); forzar(O_V_ENT, ["m", "frame", 0]);
+        e.ent.on = true; e.ent.a = 1; e.ent.t = 0;
+    } else {
+        forzar(O_V_ENT, ["v", "enable", 0]);
+    }
+}
+
 function cortauto(v) { estado.cortAuto = v ? true : false; }
+function entauto(v) { estado.entAuto = v ? true : false; }
+function previa() {
+    estado.pre.on = !estado.pre.on;
+    // al quitar la previa arranca el show: la canción en curso entra con su animación (debajo del fundido de la previa)
+    if (!estado.pre.on && actual >= 0) prepararEntrada(CANCIONES[actual], true);
+    ui("previa", estado.pre.on ? 1 : 0); mostrarEfectos(); informar();
+}
 function cortinilla() { estado.cort.manual = !estado.cort.manual; informar(); }
 
 // ---------------------------------------------------------------- bancos, perillas y pads
@@ -318,9 +372,7 @@ function pad(b, k, vel) {
     } else {
         if (!on) return;
         switch (k) {
-            case 2: case 3: padCombo(k); break;
-            case 4: alternarFx("arcoiris"); break;
-            case 5: alternarFx("tunel"); break;
+            case 2: case 3: case 4: case 5: padCombo(k); break;
             case 6: e.logo.on = !e.logo.on; if (e.logo.on) e.logo.t0 = ahora(); break;
             case 7: if (FAMILIAS.length) { e.fam = (e.fam + 1) % FAMILIAS.length; e.pal = 0; mostrarPaleta(); } break;
         }
@@ -329,15 +381,23 @@ function pad(b, k, vel) {
     if (on) informar();
 }
 
-// pads B3 (Caleidoscopio) y B4 (Ondas): si llegan juntos (< 0.25 s) = Prisma
+// pares de pads del banco B: solos = su efecto; juntos (< 0.25 s) = la combinación
+//   B3 Caleido + B4 Ondas = Prisma · B5 Arcoíris + B6 Túnel = Recorrido (video de la portada)
+var PARES = {2: {par: 3, solo: "caleido", juntos: "prisma"}, 3: {par: 2, solo: "ondas", juntos: "prisma"},
+             4: {par: 5, solo: "arcoiris", juntos: "recorrido"}, 5: {par: 4, solo: "tunel", juntos: "recorrido"}};
 function padCombo(k) {
     var t = ahora(), c = estado.combo;
-    if (c && c.k !== k && t - c.t < COMBO_S) { estado.combo = null; alternarFx("prisma"); return; }
+    if (c && c.k === PARES[k].par && t - c.t < COMBO_S) { estado.combo = null; accionFx(PARES[k].juntos); return; }
+    if (c) { estado.combo = null; accionFx(PARES[c.k].solo); }   // el anterior no esperaba a este: se dispara ya
     estado.combo = {k: k, t: t};
 }
 function resolverCombo(t) {
     var c = estado.combo;
-    if (c && t - c.t >= COMBO_S) { estado.combo = null; alternarFx(c.k === 2 ? "caleido" : "ondas"); leds(); informar(); }
+    if (c && t - c.t >= COMBO_S) { estado.combo = null; accionFx(PARES[c.k].solo); leds(); informar(); }
+}
+function accionFx(n) {
+    if (n === "recorrido") { estado.rec.on = !estado.rec.on; mostrarEfectos(); }
+    else alternarFx(n);
 }
 function alternarFx(n) { estado.fx[n].on = !estado.fx[n].on; mostrarEfectos(); }
 
@@ -346,6 +406,8 @@ function escenaSegura() {
     e.negro = false; e.tintas = false; e.aislar = false; e.registro = 0;
     e.logo.on = false; e.cort.manual = false; e.combo = null;
     for (var i = 0; i < FX.length; i++) e.fx[FX[i]].on = false;
+    e.rec.on = false;
+    if (e.ent.on) e.ent.t = Math.max(e.ent.t, ENTRADA_S - ENTRADA_FUNDE);   // la entrada se funde ya
     reiniciarPerillas();
     for (var k = 0; k < 8; k++) { ui("dialA", k, r4(P.A[k].t)); ui("dialB", k, r4(P.B[k].t)); }
     mostrarEfectos();
@@ -415,6 +477,8 @@ function key(a) {
     else if (a === 112) { alternarFx("prisma"); leds(); informar(); }
     else if (a === 108) { pad("B", 6, 127); }
     else if (a === 98) cambiarBanco(e.banco === "A" ? "B" : "A");
+    else if (a === 114) { accionFx("recorrido"); leds(); informar(); }
+    else if (a === 118) previa();
 }
 
 // ---------------------------------------------------------------- aprender LPD8 (24 pasos)
@@ -475,6 +539,8 @@ function mostrarEfectos() {
     var l = [];
     for (var i = 0; i < FX.length; i++) if (estado.fx[FX[i]].on) l.push(FX_NOMBRE[FX[i]]);
     if (estado.logo && estado.logo.on) l.push("Logo");
+    if (estado.rec && estado.rec.on) l.push("Recorrido");
+    if (estado.pre && estado.pre.on) l.push("PREVIA");
     uiForzar("efectos", l.length ? l.join(" · ") : "sin efectos");
 }
 function leds() {
@@ -544,6 +610,23 @@ function bang() {
         e.cambioA = Math.max(0, e.cambioA - dt / 0.6);
     }
     e.cort.a = clamp(e.cort.a + ((e.cort.manual || e.cort.auto) ? dt / 0.4 : -dt / 0.8), 0, 1);
+
+    // --- videos: entrada (corre cuando ya no hay cortinilla/negro encima), recorrido y previa
+    var s0 = CANCIONES[actual];
+    if (e.ent.on) {
+        if (!e.ent.corre && !e.cambio && !e.cort.auto) { forzar(O_V_ENT, ["m", "start"]); e.ent.corre = true; }
+        if (e.ent.corre) e.ent.t += dt;
+        e.ent.a = 1 - clamp((e.ent.t - (ENTRADA_S - ENTRADA_FUNDE)) / ENTRADA_FUNDE, 0, 1);
+        if (e.ent.t >= ENTRADA_S) { e.ent.on = false; e.ent.a = 0; e.ent.corre = false; forzar(O_V_ENT, ["m", "stop"]); }
+    }
+    var quiereRec = e.rec.on && s0.vRec;
+    e.rec.a = clamp(e.rec.a + (quiereRec ? dt : -dt) / 1.0, 0, 1);
+    if (quiereRec && !e.rec.corre) { forzar(O_V_REC, ["m", "start"]); e.rec.corre = true; }
+    if (!quiereRec && e.rec.corre && e.rec.a <= 0) { forzar(O_V_REC, ["m", "stop"]); e.rec.corre = false; }
+    var quierePre = e.pre.on && VIDEOS.previa;
+    e.pre.a = clamp(e.pre.a + (quierePre ? dt : -dt) / 1.5, 0, 1);
+    if (quierePre && !e.pre.corre) { forzar(O_V_PRE, ["m", "start"]); e.pre.corre = true; }
+    if (!quierePre && e.pre.corre && e.pre.a <= 0) { forzar(O_V_PRE, ["m", "stop"]); e.pre.corre = false; }
 
     var beats = (t - e.beat0) * e.bpm / 60;
     var fBeat = beats - Math.floor(beats);
@@ -695,6 +778,11 @@ function bang() {
         enviar(O_LOGO_R, ["v", "enable", 0]);
     }
 
+    // --- planos de video (cuadrados como el arte, con el mismo encuadre; la previa llena la ventana 16:9)
+    planoVideo(O_V_ENT, e.ent.on ? e.ent.a : 0, base, panX, panY, 1);
+    planoVideo(O_V_REC, e.rec.a, base, panX, panY, 1);
+    planoVideo(O_V_PRE, e.pre.a, BASE, 0, 0, ASPECTO);
+
     // --- flash y negro (Master = K8, compartido)
     enviar(O_FLASH, ["color", 1, 1, 1, r4(e.flashA)]);
     var negro = Math.max(e.negroA, 1 - KA[7], e.cambioA);
@@ -703,6 +791,14 @@ function bang() {
     // --- interfaz: punto que late con el beat
     var lb = 0.15 + 0.85 * pulso;
     ui("beat", r2(lb), r2(lb * 0.8), r2(0.1), 1);
+}
+
+function planoVideo(o, a, sy, px, py, aspecto) {
+    if (a < 0.002) { enviar(o, ["v", "enable", 0]); return; }
+    enviar(o, ["v", "enable", 1]);
+    enviar(o, ["v", "position", r4(px), r4(py), 0]);
+    enviar(o, ["v", "scale", r4(sy * aspecto), r4(sy), 1]);
+    enviar(o, ["v", "color", 1, 1, 1, r4(clamp(a, 0, 1))]);
 }
 
 function aplicar(o, piv, du, dv, esc, rot, base, panX, panY, col, a) {

@@ -11,3 +11,7 @@ canciones/*/mascaras/
 .DS_Store
 *.maxpat.bak
 __pycache__/
+
+# videos convertidos (en el bucket)
+canciones/*/video/
+videos/
