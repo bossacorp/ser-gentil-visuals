@@ -697,7 +697,7 @@ function bang() {
         if (k === 0) esc = Math.max(esc, 1 + 2.2 * (Math.abs(du) + Math.abs(dv))); // el fondo nunca deja orillas
 
         if (!c.figura && k > 0) a *= 1 - 0.85 * e.aisA;
-        if (!c.figura && k === 0) a *= 1 - 0.6 * e.aisA;
+        if (!c.figura && k === 0) br *= 1 - 0.6 * e.aisA;   // se oscurece sin volverse transparente (nada de negro)
         a *= 1 - e.tm;
         aplicar(k, c.pivote, du, dv, esc, rot, base, panX, panY,
                 [clamp(tono[0] * br, 0, 1), clamp(tono[1] * br, 0, 1), clamp(tono[2] * br, 0, 1)], a);
@@ -715,9 +715,13 @@ function bang() {
         aplicar(N_ESC + j, [0, 0], du2, dv2, 1, 0, base, panX, panY, col, e.tm);
     }
 
-    // --- marco: barras negras a los lados del arte cuadrado
+    // --- marco: barras a los lados del arte cuadrado, del color de la tinta dominante ("masa") de la canción,
+    //     un poco más oscuro para que el arte destaque; sigue a la paleta con K7. Nunca negro.
+    var mc = colorMarco(s, pal, KA[6], tono, e.tm);
     enviar(O_MARCO_I, ["position", r4(panX - base - 2), 0, 0]);
     enviar(O_MARCO_D, ["position", r4(panX + base + 2), 0, 0]);
+    enviar(O_MARCO_I, ["color", r4(mc[0]), r4(mc[1]), r4(mc[2]), 1]);
+    enviar(O_MARCO_D, ["color", r4(mc[0]), r4(mc[1]), r4(mc[2]), 1]);
 
     // --- efectos psicodélicos (shader): cantidad = encendido (fundido) × Viaje
     function cant(n) { return e.fx[n].a * (0.3 + 0.7 * viaje); }
@@ -791,6 +795,17 @@ function bang() {
     // --- interfaz: punto que late con el beat
     var lb = 0.15 + 0.85 * pulso;
     ui("beat", r2(lb), r2(lb * 0.8), r2(0.1), 1);
+}
+
+// color del marco = tinta "masa" de la canción. En modo escena se entona igual que la imagen (tono);
+// en modo tintas toma la paleta completa, como las tintas. Más oscuro (×0.72) para que el arte destaque.
+function colorMarco(s, pal, mezcla, tono, tm) {
+    var c = [0.53, 0.35, 0.32];   // vino, por si la canción no tiene tinta "masa"
+    for (var j = 0; j < s.tintas.length; j++) if (s.tintas[j].rol === "masa") c = s.tintas[j].color;
+    var esc = [c[0] * tono[0], c[1] * tono[1], c[2] * tono[2]];
+    var tin = (pal && pal.roles.masa) ? lerp3(c, pal.roles.masa, mezcla) : c;
+    var m = lerp3(esc, tin, tm);
+    return [clamp(m[0] * 0.72, 0, 1), clamp(m[1] * 0.72, 0, 1), clamp(m[2] * 0.72, 0, 1)];
 }
 
 function planoVideo(o, a, sy, px, py, aspecto) {
