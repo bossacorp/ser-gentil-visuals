@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """
-build_motor.py — genera patches/ser_gentil_motor.maxpat (motor de visuales v0.2) con tools/maxpat_builder.py.
+build_motor.py — genera patches/ser_gentil_motor.maxpat (motor de visuales v0.4) con tools/maxpat_builder.py.
 
   python3 patches/build_motor.py
 
 v0.2: LPD8 en dos bancos (A escena · B viaje), efectos psicodélicos por shader, logo y cortinilla,
 interfaz nueva (panel "Ahora", bancos verde/rojo con descripciones, vista previa).
+v0.4: lados en espejo (pantalla completa), barra de FOCO (B-K6/K7 = ajustes del último efecto),
+"tomar perillas" opcional, logo en su propio nodo (2.ª entrada del shader) con lugar y color.
 
 Cadena de imagen (la misma que funcionó en función en The Hub, 2026-11-26):
   capas (jit.gl.videoplane escena @transform_reset 1) → jit.gl.node escena @capture 1
   → jit.gl.slab fx_sergentil.jxs → jit.gl.videoplane ser_gentil @transform_reset 2 → ventana
+  logo (jit.gl.videoplane logo) → jit.gl.node logo @capture 1 @erase_color 0 0 0 0 → 2.ª entrada del shader
   flash y negro se dibujan después del shader (no los afecta ningún efecto).
 El patch abre en modo presentación. La lógica vive en patches/motor.js.
 """
@@ -34,9 +37,12 @@ PADS = {
           ("Tintas", "Escena ↔ tintas de serigrafía (recoloreables)"), ("Registro", "Golpe de mal registro: las tintas se desfasan"),
           ("Tap", "Tap tempo: 2 o más golpes al pulso"), ("Paleta", "Siguiente paleta de la familia (K7 decide cuánto)")],
     "B": [("Negro", "Pánico: igual que en el banco A"), ("Segura", "Todo a calma: igual que en el banco A"),
-          ("Caleido", "Caleidoscopio de 6 gajos que gira al tempo (con 4 = Prisma)"), ("Ondas", "La imagen ondula como agua (con 3 = Prisma)"),
-          ("Arcoíris", "El color gira según la luz (con 6 = Recorrido)"), ("Túnel", "Eco con giro, zoom y color: espiral (con 5 = Recorrido)"),
-          ("Logo", "Aparición del logo Ser Gentil (otra vez = se va)"), ("Familia", "Siguiente familia de paletas: Reggae · Pop · Compatibles")],
+          ("Caleido", "Caleidoscopio que gira al tempo · K6 giro · K7 gajos (con 4 = Prisma)"),
+          ("Ondas", "La imagen ondula como agua · K6 velocidad · K7 frecuencia (con 3 = Prisma)"),
+          ("Arcoíris", "El color gira según la luz · K6 velocidad · K7 tono (con 6 = Recorrido)"),
+          ("Túnel", "Espiral (eco que crece y gira) · K6 giro · K7 profundidad (con 5 = Recorrido)"),
+          ("Logo", "Logo Ser Gentil (otra vez = se va) · K6 lugar (9) · K7 color"),
+          ("Familia", "Siguiente familia de paletas: Reggae · Pop · Compatibles")],
 }
 KNOBS = {
     "A": [("Encuadre", "0 = arte completo · 1 = llena 16:9 con paneo", 0.0), ("Deriva", "Fondo, nubes, mar y rocas se desplazan", 0.3),
@@ -46,13 +52,15 @@ KNOBS = {
     "B": [("Virar", "Gira el diorama: centro = quieto", 0.5), ("Separar", "Las capas se abren hacia el público", 0.0),
           ("Fig ↔", "Mueve las figuras a izquierda/derecha (centro = su lugar)", 0.5),
           ("Fig ↕", "Mueve las figuras arriba/abajo (centro = su lugar)", 0.5),
-          ("Viaje", "Cuánto de los efectos encendidos: 0 sutil · 1 clímax", 0.0), ("Velocidad", "Efectos ×0.5 … ×2 (centro = al tempo)", 0.5),
-          ("Tono", "Rotación de color de toda la imagen", 0.0), ("Master", "El mismo Master del banco A", 1.0)],
+          ("Viaje", "Cuánto de los efectos encendidos: 0 sutil · 1 clímax", 0.0),
+          ("Ajuste 1", "Del FOCO (último efecto encendido). General: velocidad de los efectos", 0.5),
+          ("Ajuste 2", "Del FOCO (último efecto encendido). General: tono de toda la imagen", 0.0),
+          ("Master", "El mismo Master del banco A", 1.0)],
 }
 UI_SEL = ["dialA", "dialB", "ledA", "ledB", "titulo", "guion", "banco", "panelA", "panelB", "efectos", "paleta",
-          "swatch", "beat", "status", "menu", "cortauto", "entauto", "previa"]
+          "swatch", "beat", "status", "menu", "cortauto", "entauto", "previa", "foco", "tomar", "lados", "logocapa"]
 
-p = Patch("Ser Gentil — motor de visuales v0.3", target=8, size=(1300, 860))
+p = Patch("Ser Gentil — motor de visuales v0.4", target=8, size=(1300, 860))
 
 
 def hint(bid, text):
@@ -70,8 +78,8 @@ p.panel((20, 60, 900, 122), x=2600, y=40)                           # AHORA
 p.panel((930, 60, 350, 300), x=2600, y=180)                         # SALIDA
 panelA = p.panel((20, 190, 445, 362), color=(0.12, 0.32, 0.16, 1.0), x=2600, y=500)
 panelB = p.panel((475, 190, 445, 362), color=(0.14, 0.09, 0.09, 1.0), x=2600, y=840)
-p.panel((930, 370, 350, 150), x=2600, y=1180)                       # CANCIÓN
-p.panel((930, 530, 350, 210), x=2600, y=1350)                       # TÉCNICO
+p.panel((930, 370, 350, 186), x=2600, y=1180)                       # CANCIÓN
+p.panel((930, 564, 350, 186), x=2600, y=1350)                       # TÉCNICO
 
 # ------------------------------------------------------------------ MOTOR (js)
 p.section("CONTROL: motor.js — canciones, bancos del LPD8, animación, efectos (ver patches/motor.js)", 30, 330, w=640)
@@ -95,11 +103,15 @@ p.section("EFECTOS: las capas se dibujan en el nodo 'escena' → shader → pant
 nodo = p.obj(f"jit.gl.node {CTX} @name {NODO} @capture 1 @erase_color 0 0 0 1", 1100, 280, w=420, io=(1, 2))
 slab = p.obj(f"jit.gl.slab {CTX} @file fx_sergentil.jxs", 1100, 320, w=300)
 final = p.obj(f"jit.gl.videoplane {CTX} @transform_reset 2 @depth_enable 0 @blend_enable 0 @layer 1", 1100, 360, w=440)
+nodo_logo = p.obj(f"jit.gl.node {CTX} @name logo @capture 1 @erase_color 0 0 0 0", 1560, 280, w=380, io=(1, 2))
 p.connect(nodo, 0, slab, 0)
+p.connect(nodo_logo, 0, slab, 1)
 p.connect(slab, 0, final, 0)
 p.connect(js, 23, slab, 0)
-p.comment("param ondas / caleido / giro / prisma / arcoiris / tono / pulso / tiempo ← motor.js salida 23",
-          1420, 320, w=420, color=GRIS)
+p.comment("param espejo / ladoi / ladod / ondas / tondas / ondasfrec / caleido / gajos / giro / prisma / arcoiris / "
+          "tarco / tono / pulso / logocapa ← motor.js salida 23", 1420, 320, w=520, color=GRIS)
+p.comment("nodo 'logo' (fondo transparente) → 2.ª entrada del shader: el logo no se refleja en los lados",
+          1560, 250, w=420, color=GRIS)
 p.connect(js, 17, world, 0)
 
 t_render = p.ui("toggle", 1100, 90, 24, 24, pres=(942, 92, 22, 22))
@@ -132,11 +144,11 @@ p.section("CAPAS (en el nodo 'escena'): js → [route m v] → m: jit.matrix (ca
 y = 450
 
 
-def capa(out, layer, w, h, etiqueta):
+def capa(out, layer, w, h, etiqueta, nodo=NODO):
     global y
     r = p.obj("route m v", 30, y)
     mat = p.obj(f"jit.matrix 4 char {w} {h}", 130, y)
-    vp = p.obj(f"jit.gl.videoplane {NODO} @layer {layer} @blend_enable 1 @depth_enable 0 @transform_reset 1 "
+    vp = p.obj(f"jit.gl.videoplane {nodo} @layer {layer} @blend_enable 1 @depth_enable 0 @transform_reset 1 "
                f"@enable 0 @interp 1", 340, y)
     p.connect(js, out, r, 0); p.connect(r, 0, mat, 0); p.connect(r, 1, vp, 0); p.connect(mat, 0, vp, 0)
     p.comment(etiqueta, 1000, y, w=200, color=GRIS)
@@ -159,15 +171,15 @@ for o, lab in ((18, "marco izq."), (19, "marco der.")):
     g = p.obj(f"jit.gl.gridshape {NODO} @shape plane @layer 50 @blend_enable 1 @depth_enable 0 @lighting_enable 0 "
               f"@transform_reset 1 @color 0 0 0 1 @scale 2 2 1", 340, y)
     p.connect(js, o, g, 0)
-    p.comment(lab + ": barra negra a un lado del arte cuadrado", 1000, y, w=360, color=GRIS)
+    p.comment(lab + ": barra del color de la canción (se ve con 'lados en espejo' apagado)", 1000, y, w=360, color=GRIS)
     y += 30
 g = p.obj(f"jit.gl.gridshape {NODO} @shape plane @layer 55 @blend_enable 1 @depth_enable 0 @lighting_enable 0 "
           f"@transform_reset 1 @color 0 0 0 0 @scale 3 3 1 @enable 0", 340, y)
 p.connect(js, 22, g, 0)
 p.comment("cortinilla: fondo de color de marca (cambia con el beat)", 1000, y, w=360, color=GRIS)
 y += 30
-capa(20, 56, LOGO["ancho"], LOGO["alto"], "logo: línea y sombra")
-capa(21, 57, LOGO["ancho"], LOGO["alto"], "logo: relleno")
+capa(20, 56, LOGO["ancho"], LOGO["alto"], "logo: línea y sombra (nodo 'logo')", nodo="logo")
+capa(21, 57, LOGO["ancho"], LOGO["alto"], "logo: relleno (nodo 'logo')", nodo="logo")
 
 p.section("VIDEOS (v0.3): js → [route m v] → m: jit.movie (read/start/stop/frame) · v: jit.gl.videoplane", 30, y + 10, w=760)
 y += 40
@@ -227,8 +239,17 @@ for i in range(5):
     p.connect(r_sw, i, pr, 0); p.connect(pr, 0, sw, 0)
 p.comment("papel · masa · segunda · luz · línea", 2300, 230, w=220, pres=(526, 156, 260, 20), size=9.0, color=GRIS)
 
+# --- foco (v0.4): qué hacen B-K6 y B-K7 ahora mismo
+p.panel((20, 558, 900, 28), color=(0.30, 0.22, 0.05, 1.0), x=2600, y=1600)
+foco_txt = p.comment("FOCO GENERAL", 1700, 300, w=760, pres=(28, 562, 770, 22), size=13.0, bold=True,
+                     color=[1.0, 0.85, 0.35, 1.0])
+a_set("foco", foco_txt, 2540, 100)
+m_gen = p.msg("foco general", 2460, 300, pres=(808, 561, 106, 22))
+hint(m_gen, "Regresa B-K6/K7 a Velocidad y Tono generales sin apagar ningún efecto (tecla g)")
+p.connect(m_gen, 0, js, 0)
+
 # --- estado
-st = p.msg("", 1700, 320, w=600, pres=(20, 560, 900, 26))
+st = p.msg("", 1700, 320, w=600, pres=(20, 592, 900, 26))
 a_set("status", st, 2420, 100)
 
 # --- bancos: pads y perillas como en el LPD8 (pads 5–8 arriba, 1–4 abajo · K1–K4 arriba, K5–K8 abajo)
@@ -300,8 +321,21 @@ hint(m_pre, "Antes del show: entrevista (sin audio) + animación de portadas en 
 p.connect(m_pre, 0, js, 0)
 t_pre = p.ui("toggle", 2020, 1120, 16, 16, pres=(1262, 457, 14, 14))
 a_set("previa", t_pre, 2050, 1150)
-p.comment("Teclas: 1–5 canción · 0 negro · espacio golpe · t tap · c cortinilla · l logo · p prisma · r recorrido · "
-          "v previa · b banco · f pantalla completa", 1700, 1090, w=330, pres=(942, 478, 330, 40), size=9.0, color=GRIS)
+t_lad = p.ui("toggle", 1700, 1150, 20, 20, pres=(942, 478, 20, 20))
+hint(t_lad, "Encendido: los lados de la pantalla muestran el reflejo del arte (pantalla completa). Apagado: barras del color de la canción. Tecla e.")
+pre_la = p.obj("prepend lados", 1730, 1150)
+p.connect(t_lad, 0, pre_la, 0); p.connect(pre_la, 0, js, 0)
+a_set("lados", t_lad, 1850, 1150)
+p.comment("lados en espejo", 1760, 1150, w=150, pres=(966, 479, 130, 20), size=10.0)
+t_tom = p.ui("toggle", 1700, 1180, 20, 20, pres=(1100, 478, 20, 20))
+hint(t_tom, "Encendido: cada perilla espera a pasar por su valor antes de mandar (v0.3). Apagado: manda en cuanto se mueve, con suavizado. Tecla m.")
+pre_to = p.obj("prepend tomar", 1730, 1180)
+p.connect(t_tom, 0, pre_to, 0); p.connect(pre_to, 0, js, 0)
+a_set("tomar", t_tom, 1850, 1180)
+p.comment("tomar perillas", 1760, 1180, w=150, pres=(1124, 479, 140, 20), size=10.0)
+p.comment("Teclas: 1–5 canción · 0 negro · espacio golpe · t tap · c cortinilla · l logo · k caleido · p prisma · "
+          "r recorrido · v previa · b banco · g foco general · e lados · m tomar · f pantalla completa",
+          1700, 1090, w=330, pres=(942, 504, 330, 48), size=9.0, color=GRIS)
 kobj = p.obj("key", 2100, 970, io=(1, 4))
 pre_k = p.obj("prepend key", 2100, 1000)
 p.connect(kobj, 0, pre_k, 0); p.connect(pre_k, 0, js, 0)
@@ -320,26 +354,33 @@ pre_cc = p.obj("prepend cc", 200, 305)
 for i in range(3):
     p.connect(cin, i, pk_c, i)
 p.connect(pk_c, 0, pre_cc, 0); p.connect(pre_cc, 0, js, 0)
-p.comment("TÉCNICO", 700, 220, w=200, pres=(942, 536, 200, 18), bold=True)
-p.port_menu("Puerto MIDI del LPD8 (vacío = todos)", [nin, cin], 700, 250, pres=(942, 574, 220, 22))
-m_apr = p.msg("aprender", 700, 360, pres=(1170, 574, 90, 22))
+p.comment("TÉCNICO", 700, 220, w=200, pres=(942, 570, 200, 18), bold=True)
+p.port_menu("Puerto MIDI del LPD8 (vacío = todos)", [nin, cin], 700, 250, pres=(942, 608, 220, 22))
+m_apr = p.msg("aprender", 700, 360, pres=(1170, 608, 90, 22))
 hint(m_apr, "Pads del banco A (verde) 1–8, luego banco B (rojo) 1–8, luego perillas 1–8, en orden")
 p.connect(m_apr, 0, js, 0)
-m_rec = p.msg("init", 800, 360, pres=(1170, 548, 90, 22))
+m_rec = p.msg("init", 800, 360, pres=(1170, 582, 90, 22))
 hint(m_rec, "Recarga canciones, paletas, logo y mapa del LPD8")
 p.connect(m_rec, 0, js, 0)
-p.midi_monitor(x=700, y=470, pres=(942, 606))
+p.midi_monitor(x=700, y=470, pres=(942, 640))
 p.comment("Si un control no responde: compara el monitor con patches/lpd8_map.json o usa 'aprender'. "
-          "Banco B esperado: notas 44–51.", 700, 540, w=360, pres=(942, 652, 330, 60), size=9.0, color=GRIS)
+          "Banco B esperado: notas 44–51.", 700, 540, w=360, pres=(942, 686, 210, 60), size=9.0, color=GRIS)
+t_lc = p.ui("toggle", 700, 600, 18, 18, pres=(1156, 690, 18, 18))
+hint(t_lc, "Logo en su propio nodo (v0.4): puede ir a los lados sin reflejarse. Si al encender el logo la imagen se ve rara o negra, apágalo: el logo vuelve a la escena como en v0.3.")
+pre_lc = p.obj("prepend logocapa", 730, 600)
+p.connect(t_lc, 0, pre_lc, 0); p.connect(pre_lc, 0, js, 0)
+a_set("logocapa", t_lc, 850, 600)
+p.comment("logo en capa propia", 760, 600, w=120, pres=(1176, 690, 100, 30), size=9.0)
 
 # ------------------------------------------------------------------ CÓMO USAR
 p.usage_notes([
     "Antes: en la raíz del repo  python3 tools/assets.py pull. Abre este patch desde patches/ (busca motor.js y fx_sergentil.jxs aquí).",
     "Banco A (luz verde) = la escena de cada canción. Banco B (luz roja) = el viaje: efectos, virar, logo. Negro, Segura y Master, iguales en ambos.",
-    "Las perillas cambian con el banco y se 'toman' al pasar por su valor (la línea de estado lo indica). Todo entra y sale suave.",
-    "Viaje (B · K5) sube todos los efectos encendidos a la vez. Pads B3 + B4 juntos = Prisma. Tap tempo (A7) marca el pulso.",
-    "Detalle: docs/operacion.md · Validación: docs/validacion_v0.2.md",
-], pres=(20, 594, 900, 150), x=1700, y=1200)
+    "Perillas: mandan en cuanto se mueven (suave). 'tomar perillas' = esperan a pasar por su valor, como en v0.3.",
+    "FOCO: el último efecto que encendiste (o el logo). B-K6 y B-K7 son sus ajustes; la barra amarilla dice cuáles. g = General.",
+    "Viaje (B · K5) sube todos los efectos a la vez. B3 + B4 juntos = Prisma · B5 + B6 = Recorrido. Tap tempo (A7) marca el pulso.",
+    "Detalle: docs/operacion.md · Ensayo: docs/ensayo_v0.4.md",
+], pres=(20, 624, 900, 126), x=1700, y=1200)
 
 warnings = p.validate()
 for w in warnings:

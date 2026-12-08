@@ -1,5 +1,5 @@
 /*
- * motor.js v0.3 — motor de visuales de Ser Gentil (objeto [js motor.js] en ser_gentil_motor.maxpat)
+ * motor.js v0.4 — motor de visuales de Ser Gentil (objeto [js motor.js] en ser_gentil_motor.maxpat)
  * JavaScript clásico de Max (ES5): funciona en Max 8 y Max 9.
  *
  * Lee (rutas relativas a la raíz del repo, calculada desde la ubicación del patch):
@@ -13,13 +13,27 @@
  *                perillas: Encuadre · Deriva · Figuras · Destellos · Mecer · Eco · Paleta · Master
  *   B · VIAJE    pads: 1 Negro · 2 Segura · 3 Caleidoscopio · 4 Ondas · 5 Arcoíris · 6 Túnel · 7 Logo · 8 Familia
  *                (3 y 4 juntos = Prisma · 5 y 6 juntos = Recorrido animado de la portada)
- *                perillas: Virar · Separar · Figuras ↔ · Figuras ↕ · Viaje · Velocidad · Tono · Master
+ *                perillas: Virar · Separar · Figuras ↔ · Figuras ↕ · Viaje · Ajuste 1 · Ajuste 2 · Master
  *   Negro, Segura y Master son iguales en ambos bancos.
+ *
+ * v0.4 (después de la primera función, 2026-12-06):
+ *   - LADOS EN ESPEJO: el shader llena los lados de la pantalla con el reflejo del arte (oscurecido hacia
+ *     afuera): pantalla completa, con textura y con todos los elementos a la vista. Tecla e / interruptor.
+ *   - FOCO: el último efecto encendido del banco B (o el logo) es el "foco"; B-K6 y B-K7 son sus dos ajustes:
+ *       General (nada encendido) Velocidad · Tono     Ondas     Velocidad · Frecuencia
+ *       Caleidoscopio            Giro · Gajos          Arcoíris  Velocidad · Tono
+ *       Túnel                    Giro · Profundidad    Prisma    Apertura · Pulso
+ *       Recorrido                Velocidad · Mezcla    Logo      Posición (9 lugares) · Color
+ *     Cada efecto guarda sus ajustes. Al apagar el foco, pasa al último efecto que siga encendido.
+ *     Tecla g = foco General sin apagar nada. Segura regresa todos los ajustes a su valor base.
+ *   - TOMAR PERILLAS opcional (por defecto APAGADO: la perilla manda en cuanto se mueve, con suavizado).
+ *   - El logo se dibuja en su propio nodo ("logo"): puede ir a los lados sin reflejarse al revés y los
+ *     efectos (caleido, ondas) lo siguen tocando.
  *
  * Mensajes que recibe:
  *   init · bang (cuadro) · note <tono> <vel> <canal> · cc <valor> <num> <canal>
  *   dial <A|B> <k> <0-1> · uipad <A|B> <k> · cancion <i> · key <ascii> · cortauto <0|1>
- *   cortinilla · aprender · raiz <ruta>
+ *   cortinilla · aprender · raiz <ruta> · tomar <0|1> · lados <0|1> · foco <nombre> · logocapa <0|1>
  *
  * Salidas:
  *   0–7 capas de escena · 8–12 tintas   ("m ..." → jit.matrix, "v ..." → jit.gl.videoplane, vía [route m v])
@@ -55,8 +69,28 @@ var COMBO_S = 0.25;   // ventana para "pads 3 y 4 juntos" = Prisma
 
 var PERILLAS = {
     A: ["Encuadre", "Deriva", "Figuras", "Destellos", "Mecer", "Eco dub", "Paleta", "Master"],
-    B: ["Virar", "Separar", "Figuras ↔", "Figuras ↕", "Viaje", "Velocidad", "Tono", "Master"]
+    B: ["Virar", "Separar", "Figuras ↔", "Figuras ↕", "Viaje", "Ajuste 1", "Ajuste 2", "Master"]
 };
+// foco (v0.4): qué controlan B-K6 y B-K7. def = valor base (Segura regresa aquí).
+var FOCOS = {
+    general:   {nombre: "General",       aj: ["Velocidad", "Tono"],        def: [0.5, 0.0]},
+    ondas:     {nombre: "Ondas",         aj: ["Velocidad", "Frecuencia"],  def: [0.5, 0.5]},
+    caleido:   {nombre: "Caleidoscopio", aj: ["Giro", "Gajos"],            def: [0.5, 0.5]},
+    arcoiris:  {nombre: "Arcoíris",      aj: ["Velocidad", "Tono"],        def: [0.5, 0.0]},
+    tunel:     {nombre: "Túnel",         aj: ["Giro", "Profundidad"],      def: [0.75, 0.5]},
+    prisma:    {nombre: "Prisma",        aj: ["Apertura", "Pulso"],        def: [0.5, 0.5]},
+    recorrido: {nombre: "Recorrido",     aj: ["Velocidad", "Mezcla"],      def: [0.5, 1.0]},
+    logo:      {nombre: "Logo",          aj: ["Posición", "Color"],        def: [0.0, 0.0]}
+};
+var GAJOS = [3, 4, 5, 6, 8, 10, 12];
+// logo: 9 lugares en un anillo (girar la perilla lo pasea alrededor), en unidades del mundo (alto −1..1)
+var LOGO_POS = [[0, 0, "centro"], [0, 0.6, "arriba"], [1.1, 0.6, "arriba der."], [1.15, 0, "derecha"],
+                [1.1, -0.6, "abajo der."], [0, -0.6, "abajo"], [-1.1, -0.6, "abajo izq."], [-1.15, 0, "izquierda"],
+                [-1.1, 0.6, "arriba izq."]];
+// logo: colores de la marca [relleno, línea]; "paleta" = luz/línea de la paleta; "ciclo" = combos al beat
+var LOGO_COL = [["Oro", "#fec515", "#000000"], ["Rosa", "#fe99fc", "#000000"], ["Naranja", "#eb542b", "#000000"],
+                ["Verde", "#034e00", "#fec515"], ["Blanco", "#ffffff", "#000000"], ["Carbón", "#202020", "#fe99fc"],
+                ["Paleta", null, null], ["Ciclo", null, null]];
 var DEF = {A: [0.0, 0.3, 0.35, 0.3, 0.3, 0.0, 0.0, 1.0], B: [0.5, 0.0, 0.5, 0.5, 0.0, 0.5, 0.0, 1.0]};
 var PADS = {
     A: ["Negro", "Segura", "Golpe", "Aislar", "Tintas", "Registro", "Tap", "Paleta"],
@@ -68,7 +102,6 @@ var FX_NOMBRE = {ondas: "Ondas", caleido: "Caleidoscopio", prisma: "Prisma", arc
 var COMBOS = [["#034e00", "#fec515"], ["#fec515", "#fe99fc"], ["#034e00", "#fe99fc"], ["#eb542b", "#fec515"],
               ["#eb542b", "#fe99fc"], ["#202020", "#fe99fc"], ["#202020", "#fec515"], ["#202020", "#eb542b"],
               ["#eb542b", "#034e00"]];
-var ORO = "#fec515";
 
 var RAIZ = null;
 var CANCIONES = [];
@@ -78,6 +111,8 @@ var MAPA = null;
 var VIDEOS = {previa: null};
 
 var P = {A: [], B: []};   // perillas por banco: {v, t, pegado, ultimo}; B[7] es el mismo objeto que A[7]
+var TOMAR = false;        // v0.4: "tomar perillas" (soft takeover) opcional; apagado = la perilla manda ya
+var AJ = {}, AJV = {};    // ajustes por foco: objetivo (perilla) y valor suavizado
 var actual = -1;
 var estado = null;
 var cache = {};
@@ -176,26 +211,108 @@ function reiniciarEstado() {
         cambio: null, cambioA: 1,
         giro: [0, 0, 0, 0, 0, 0, 0, 0],
         pantalla: 0,
-        fx: {}, combo: null, giroK: 0, tiempoFx: 0, tunelRot: 0,
+        fx: {}, combo: null, giroK: 0,
         logo: {on: false, a: 0, t0: 0},
         ent: {on: false, a: 0, t: 0, corre: false}, entAuto: true,
         rec: {on: false, a: 0, corre: false},
         pre: {on: false, a: 0, corre: false},
-        cort: {manual: false, auto: false, a: 0}, cortAuto: true
+        cort: {manual: false, auto: false, a: 0}, cortAuto: true,
+        // v0.4
+        foco: "general", orden: [],
+        espejo: true, espA: 1,
+        logoCapa: true,
+        gajos: 6, tOndas: 0, tArco: 0,
+        logoXY: [0, 0], logoRel: null, logoLin: null
     };
     for (var j = 0; j < N_TIN; j++) estado.rr.push([0, 0]);
     for (var i = 0; i < FX.length; i++) estado.fx[FX[i]] = {on: false, a: 0};
 }
 reiniciarEstado();
 
+// ---------------------------------------------------------------- foco y ajustes (v0.4)
+function reiniciarAjustes() {
+    AJ = {}; AJV = {};
+    for (var f in FOCOS) { AJ[f] = FOCOS[f].def.slice(); AJV[f] = FOCOS[f].def.slice(); }
+}
+reiniciarAjustes();
+// el Tono de Arcoíris es el mismo Tono global del foco General
+function ajClave(f, i) { return (f === "arcoiris" && i === 1) ? ["general", 1] : [f, i]; }
+function ajGet(f, i) { var c = ajClave(f, i); return AJ[c[0]][c[1]]; }
+function ajSet(f, i, v) { var c = ajClave(f, i); AJ[c[0]][c[1]] = v; }
+function ajV(f, i) { var c = ajClave(f, i); return AJV[c[0]][c[1]]; }
+
+// el foco carga sus ajustes en B-K6/K7 (la perilla tiene que "tomarse" de nuevo si TOMAR está encendido)
+function ponerFoco(f) {
+    if (!FOCOS[f]) return;
+    estado.foco = f;
+    for (var i = 0; i < 2; i++) {
+        var p = P.B[5 + i];
+        p.t = ajGet(f, i); p.v = p.t; p.pegado = false; p.ultimo = null;
+        ui("dialB", 5 + i, r4(p.t));
+    }
+    mostrarFoco();
+}
+// un efecto (o el logo, o el recorrido) se enciende o se apaga: el foco sigue al último encendido
+function encendido(n, on) {
+    var o = estado.orden, i = o.indexOf(n);
+    if (i >= 0) o.splice(i, 1);
+    if (on) { o.push(n); ponerFoco(n); }
+    else if (estado.foco === n) ponerFoco(o.length ? o[o.length - 1] : "general");
+}
+function foco(n) { n = String(n); if (FOCOS[n]) { ponerFoco(n); informar(); } }
+
+function textoAjuste(f, i, v) {
+    switch (f + i) {
+        case "general0": case "ondas0": case "arcoiris0": return "×" + r2(f === "general" ? Math.pow(2, (v - 0.5) * 2) : Math.pow(2, (v - 0.5) * 4));
+        case "general1": case "arcoiris1": return Math.round(v * 360) + "°";
+        case "ondas1": return "×" + r2(Math.pow(2, (v - 0.5) * 2.6));
+        case "caleido0": var g = (v - 0.25) * 4; return g === 0 ? "quieto" : "×" + r2(g);
+        case "caleido1": return GAJOS[Math.round(v * (GAJOS.length - 1))] + " gajos";
+        case "tunel0": var tg = (v - 0.5) * 8; return Math.abs(tg) < 0.2 ? "sin giro" : (tg > 0 ? "izq. " : "der. ") + r2(Math.abs(tg));
+        case "tunel1": case "prisma0": case "prisma1": case "recorrido1": return Math.round(v * 100) + "%";
+        case "recorrido0": return "×" + r2(lerp(0.4, 1.6, v));
+        case "logo0": return LOGO_POS[idxLogoPos(v)][2];
+        case "logo1": return LOGO_COL[idxLogoCol(v)][0];
+    }
+    return Math.round(v * 100) + "%";
+}
+function idxLogoPos(v) { return Math.min(LOGO_POS.length - 1, Math.floor(v * LOGO_POS.length)); }
+function idxLogoCol(v) { return Math.min(LOGO_COL.length - 1, Math.floor(v * LOGO_COL.length)); }
+function mostrarFoco() {
+    var f = estado.foco, F = FOCOS[f];
+    ui("foco", "FOCO " + F.nombre.toUpperCase() + "  ·  K6 " + F.aj[0] + ": " + textoAjuste(f, 0, ajGet(f, 0)) +
+             "  ·  K7 " + F.aj[1] + ": " + textoAjuste(f, 1, ajGet(f, 1)) +
+             (f === "general" ? "" : "   (g = foco General)"));
+}
+
+function tomar(v) {
+    TOMAR = v ? true : false;
+    for (var k = 0; k < 8; k++) { P.A[k].pegado = false; P.A[k].ultimo = null; P.B[k].pegado = false; P.B[k].ultimo = null; }
+    ui("tomar", TOMAR ? 1 : 0);
+    informar();
+}
+function lados(v) { estado.espejo = v ? true : false; ui("lados", estado.espejo ? 1 : 0); informar(); }
+// respaldo: si el logo en su propio nodo se viera mal en una Mac, "logocapa 0" lo regresa al nodo de la escena
+function logocapa(v) {
+    estado.logoCapa = v ? true : false;
+    var n = estado.logoCapa ? "logo" : "escena";
+    forzar(O_LOGO_L, ["v", "drawto", n]); forzar(O_LOGO_R, ["v", "drawto", n]);
+    forzar(O_FX, ["param", "logocapa", estado.logoCapa ? 1 : 0]);
+    ui("logocapa", estado.logoCapa ? 1 : 0);
+}
+
 function sincronizarUI() {
     for (var k = 0; k < 8; k++) { ui("dialA", k, r4(P.A[k].t)); ui("dialB", k, r4(P.B[k].t)); }
     mostrarBanco();
     mostrarPaleta();
     mostrarEfectos();
+    mostrarFoco();
     ui("cortauto", estado.cortAuto ? 1 : 0);
     ui("entauto", estado.entAuto ? 1 : 0);
     ui("previa", estado.pre.on ? 1 : 0);
+    ui("tomar", TOMAR ? 1 : 0);
+    ui("lados", estado.espejo ? 1 : 0);
+    ui("logocapa", estado.logoCapa ? 1 : 0);
 }
 
 function init() {
@@ -238,12 +355,13 @@ function init() {
     VIDEOS = {previa: existe("videos/previa.mp4") ? "videos/previa.mp4" : null};
     if (VIDEOS.previa) { forzar(O_V_PRE, ["m", "read", RAIZ + "/" + VIDEOS.previa]); forzar(O_V_PRE, ["m", "loop", 1]); }
     else post("motor.js: falta videos/previa.mp4 (python3 tools/assets.py pull)\n");
+    logocapa(estado.logoCapa);
     actual = -1;
     estado.cambio = null;
     estado.cambioA = 1;
     cargar(0);
     sincronizarUI();
-    post("motor.js v0.3: raíz " + RAIZ + " · " + CANCIONES.length + " canciones · " + FAMILIAS.length + " familias de paletas" +
+    post("motor.js v0.4: raíz " + RAIZ + " · " + CANCIONES.length + " canciones · " + FAMILIAS.length + " familias de paletas" +
          (LOGO ? " · logo" : " · SIN logo") + "\n");
 }
 
@@ -336,7 +454,7 @@ function perilla(k, val, desdeMidi, banco) {
     var b = banco || estado.banco;
     var p = P[b][k];
     if (desdeMidi) {
-        if (!p.pegado) {
+        if (TOMAR && !p.pegado) {
             var cruzo = p.ultimo !== null && (p.ultimo - p.t) * (val - p.t) <= 0;
             if (Math.abs(val - p.t) < 0.06 || cruzo) p.pegado = true;
             p.ultimo = val;
@@ -354,6 +472,7 @@ function perilla(k, val, desdeMidi, banco) {
     }
     ui("dial" + b, k, r4(p.t));
     if (k === 7) { ui("dialA", 7, r4(p.t)); ui("dialB", 7, r4(p.t)); }
+    if (b === "B" && (k === 5 || k === 6)) { ajSet(estado.foco, k - 5, p.t); mostrarFoco(); }
 }
 
 function pad(b, k, vel) {
@@ -373,7 +492,7 @@ function pad(b, k, vel) {
         if (!on) return;
         switch (k) {
             case 2: case 3: case 4: case 5: padCombo(k); break;
-            case 6: e.logo.on = !e.logo.on; if (e.logo.on) e.logo.t0 = ahora(); break;
+            case 6: e.logo.on = !e.logo.on; if (e.logo.on) e.logo.t0 = ahora(); encendido("logo", e.logo.on); break;
             case 7: if (FAMILIAS.length) { e.fam = (e.fam + 1) % FAMILIAS.length; e.pal = 0; mostrarPaleta(); } break;
         }
     }
@@ -396,10 +515,10 @@ function resolverCombo(t) {
     if (c && t - c.t >= COMBO_S) { estado.combo = null; accionFx(PARES[c.k].solo); leds(); informar(); }
 }
 function accionFx(n) {
-    if (n === "recorrido") { estado.rec.on = !estado.rec.on; mostrarEfectos(); }
+    if (n === "recorrido") { estado.rec.on = !estado.rec.on; encendido("recorrido", estado.rec.on); mostrarEfectos(); }
     else alternarFx(n);
 }
-function alternarFx(n) { estado.fx[n].on = !estado.fx[n].on; mostrarEfectos(); }
+function alternarFx(n) { estado.fx[n].on = !estado.fx[n].on; encendido(n, estado.fx[n].on); mostrarEfectos(); }
 
 function escenaSegura() {
     var e = estado;
@@ -409,7 +528,10 @@ function escenaSegura() {
     e.rec.on = false;
     if (e.ent.on) e.ent.t = Math.max(e.ent.t, ENTRADA_S - ENTRADA_FUNDE);   // la entrada se funde ya
     reiniciarPerillas();
+    reiniciarAjustes();
+    e.orden = [];
     for (var k = 0; k < 8; k++) { ui("dialA", k, r4(P.A[k].t)); ui("dialB", k, r4(P.B[k].t)); }
+    ponerFoco("general");
     mostrarEfectos();
     leds();
 }
@@ -479,6 +601,10 @@ function key(a) {
     else if (a === 98) cambiarBanco(e.banco === "A" ? "B" : "A");
     else if (a === 114) { accionFx("recorrido"); leds(); informar(); }
     else if (a === 118) previa();
+    else if (a === 103) foco("general");                       // g
+    else if (a === 107) { alternarFx("caleido"); leds(); informar(); }   // k
+    else if (a === 101) lados(!e.espejo);                      // e
+    else if (a === 109) tomar(!TOMAR);                         // m
 }
 
 // ---------------------------------------------------------------- aprender LPD8 (24 pasos)
@@ -554,11 +680,12 @@ function informar() {
     if (aprender || actual < 0) return;
     var e = estado, b = e.banco;
     var sueltas = [];
-    for (var k = 0; k < 8; k++) if (!P[b][k].pegado) sueltas.push(k + 1);
+    if (TOMAR) for (var k = 0; k < 8; k++) if (!P[b][k].pegado) sueltas.push(k + 1);
     status((actual + 1) + ". " + CANCIONES[actual].titulo +
            " | banco " + b + " | " + (e.tintas ? "TINTAS" : "escena") +
            " | " + Math.round(e.bpm) + " bpm" +
            (e.negro ? " | NEGRO" : "") + (e.cort.manual ? " | CORTINILLA" : "") +
+           (e.espejo ? "" : " | lados de color") + (TOMAR ? " | tomar perillas" : "") +
            (sueltas.length ? " | perillas por tomar: " + sueltas.join(",") : ""));
 }
 
@@ -577,6 +704,7 @@ function bang() {
     }
     var KA = [], KB = [];
     for (k = 0; k < 8; k++) { KA.push(P.A[k].v); KB.push(P.B[k].v); }
+    for (var fo in AJ) for (i = 0; i < 2; i++) AJV[fo][i] = acerca(AJV[fo][i], AJ[fo][i], dt, TAU);
 
     resolverCombo(t);
     if (e.aislarHasta && t > e.aislarHasta) { e.aislarHasta = 0; pad("A", 3, 0); leds(); }
@@ -632,7 +760,7 @@ function bang() {
     var fBeat = beats - Math.floor(beats);
     var fCompas = beats / 4 - Math.floor(beats / 4);
     var pulso = Math.exp(-fBeat * 5);
-    var vel = Math.pow(2, (KB[5] - 0.5) * 2);            // velocidad: ×0.5 … ×2
+    var vel = Math.pow(2, (ajV("general", 0) - 0.5) * 2);   // velocidad general: ×0.5 … ×2 (foco General, K6)
     var viaje = suave(KB[4]);
 
     // encuadre (A-K1): zoom 1 = arte completo; 1.78 = llena el ancho 16:9; paneo lento
@@ -723,18 +851,38 @@ function bang() {
     enviar(O_MARCO_I, ["color", r4(mc[0]), r4(mc[1]), r4(mc[2]), 1]);
     enviar(O_MARCO_D, ["color", r4(mc[0]), r4(mc[1]), r4(mc[2]), 1]);
 
-    // --- efectos psicodélicos (shader): cantidad = encendido (fundido) × Viaje
+    // --- efectos psicodélicos (shader): cantidad = encendido (fundido) × Viaje; ajustes de cada efecto (foco)
     function cant(n) { return e.fx[n].a * (0.3 + 0.7 * viaje); }
-    e.tiempoFx += dt * vel;
-    e.giroK += dt * vel * (e.bpm / 60) * (Math.PI / 24);   // 7.5° por beat
-    enviar(O_FX, ["param", "tiempo", r4(e.tiempoFx % 1000)]);
+    // ondas: reloj propio (velocidad ×0.25 … ×4) y frecuencia ×0.4 … ×2.5
+    e.tOndas += dt * vel * Math.pow(2, (ajV("ondas", 0) - 0.5) * 4);
+    var frec = Math.pow(2, (ajV("ondas", 1) - 0.5) * 2.6);
+    // caleido: giro (0.25 = quieto, 0.5 = 7.5° por beat, 1 = 22.5°; abajo de 0.25 gira al revés) y gajos 3 … 12
+    e.giroK += dt * vel * (e.bpm / 60) * (Math.PI / 24) * (ajV("caleido", 0) - 0.25) * 4;
+    e.gajos = acerca(e.gajos, GAJOS[Math.round(ajGet("caleido", 1) * (GAJOS.length - 1))], dt, 0.25);
+    // arcoíris: reloj propio
+    e.tArco += dt * vel * Math.pow(2, (ajV("arcoiris", 0) - 0.5) * 4);
+    // prisma: apertura ×0.35 … ×2.8; pulso = cuánto lo abre el beat (también empuja las ondas)
+    var apertura = Math.pow(2, (ajV("prisma", 0) - 0.5) * 3);
+    var pulsoFx = pulso * ajV("prisma", 1) * 2;
+    // lados en espejo: orillas del arte cuadrado (siguen al encuadre); la previa 16:9 no se refleja
+    e.espA = clamp(e.espA + (e.espejo ? dt : -dt) / FADE_FX, 0, 1);
+    enviar(O_FX, ["param", "espejo", r4(e.espA * (1 - e.pre.a))]);
+    enviar(O_FX, ["param", "ladoi", r4(panX - base)]);
+    enviar(O_FX, ["param", "ladod", r4(panX + base)]);
+    enviar(O_FX, ["param", "tondas", r4(e.tOndas % 1000)]);
     enviar(O_FX, ["param", "ondas", r4(cant("ondas"))]);
+    enviar(O_FX, ["param", "ondasfrec", r4(frec)]);
     enviar(O_FX, ["param", "caleido", r4(cant("caleido"))]);
+    enviar(O_FX, ["param", "gajos", r4(e.gajos)]);
     enviar(O_FX, ["param", "giro", r4(e.giroK % (2 * Math.PI))]);
-    enviar(O_FX, ["param", "prisma", r4(cant("prisma"))]);
+    enviar(O_FX, ["param", "prisma", r4(cant("prisma") * apertura)]);
     enviar(O_FX, ["param", "arcoiris", r4(cant("arcoiris"))]);
-    enviar(O_FX, ["param", "tono", r4(KB[6])]);
-    enviar(O_FX, ["param", "pulso", r2(pulso)]);
+    enviar(O_FX, ["param", "tarco", r4(e.tArco % 1000)]);
+    enviar(O_FX, ["param", "tono", r4(ajV("general", 1))]);
+    enviar(O_FX, ["param", "pulso", r2(pulsoFx)]);
+    // logo fuera del centro + caleido: el caleido solo lee el centro y lo escondería → se pone limpio encima
+    var lejosLogo = Math.min(1, Math.abs(e.logoXY[0]) / 1.1 + Math.abs(e.logoXY[1]) / 0.6);
+    enviar(O_FX, ["param", "logoencima", r4(clamp(cant("caleido") * 1.3, 0, 1) * lejosLogo)]);
 
     // --- eco dub (A-K6) y túnel (B6): el cuadro anterior encima, más grande y girando
     var tun = cant("tunel");
@@ -742,10 +890,12 @@ function bang() {
     if (eco > 0.01) {
         // feedback: cada cuadro gira y agranda un poco el ANTERIOR; la espiral sale de la recursión.
         // (un ángulo acumulado giraría el cuadro completo y dejaría ver las esquinas del marco)
-        var ez = 1 + 0.015 * eco + 0.05 * tun;
+        // túnel: K6 giro (izq./der.; centro = sin giro) · K7 profundidad (cuánto crece cada cuadro)
+        var ez = 1 + 0.015 * eco + tun * lerp(0.01, 0.09, ajV("tunel", 1));
+        var tgiro = (ajV("tunel", 0) - 0.5) * 8;
         enviar(O_ECO, ["enable", 1]);
         enviar(O_ECO, ["scale", r4(BASE * ASPECTO * ez), r4(BASE * ez), 1]);
-        enviar(O_ECO, ["rotatexyz", 0, 0, r4(0.4 * eco * ruido(t * 0.2) + 2.0 * tun * Math.min(vel, 1.5))]);
+        enviar(O_ECO, ["rotatexyz", 0, 0, r4(0.4 * eco * ruido(t * 0.2) + tgiro * tun * Math.min(vel, 1.5))]);
         enviar(O_ECO, ["color", 1, 1, 1, r4(0.92 * eco)]);
     } else {
         enviar(O_ECO, ["enable", 0]);
@@ -761,19 +911,29 @@ function bang() {
     } else {
         enviar(O_CORT, ["enable", 0]);
     }
+    // logo: K6 = lugar (anillo de 9), K7 = color; ambos se deslizan, nunca saltan. La cortinilla lo centra.
+    var lp = LOGO_POS[idxLogoPos(ajGet("logo", 0))], lc = LOGO_COL[idxLogoCol(ajGet("logo", 1))];
+    var objXY = ca > 0.5 ? [0, 0] : [lp[0], lp[1]];
+    e.logoXY = [acerca(e.logoXY[0], objXY[0], dt, 0.35), acerca(e.logoXY[1], objXY[1], dt, 0.35)];
+    var objRel, objLin;
+    if (lc[1]) { objRel = hex(lc[1]); objLin = hex(lc[2]); }
+    else if (lc[0] === "Paleta" && pal) { objRel = pal.roles.luz; objLin = pal.roles.linea; }
+    else { objRel = hex(combo[1]); objLin = [0, 0, 0]; }                 // Ciclo (o Paleta sin paletas)
+    if (ca > 0.5) { objRel = hex(combo[1]); objLin = [0, 0, 0]; }
+    if (!e.logoRel || la <= 0.002) { e.logoRel = objRel; e.logoLin = objLin; }
+    e.logoRel = [0, 1, 2].map(function (q) { return acerca(e.logoRel[q], objRel[q], dt, 0.3); });
+    e.logoLin = [0, 1, 2].map(function (q) { return acerca(e.logoLin[q], objLin[q], dt, 0.3); });
     if (LOGO && la > 0.002) {
         var te = t - e.logo.t0;
         var rebote = e.logo.on ? 1 + 0.35 * Math.exp(-te * 5) * Math.cos(te * 12) : 1;
-        var half = lerp(0.55, 0.75, ca) * rebote * (1 + 0.03 * pulso);
-        var relleno = hex(ORO), linea = [0, 0, 0];
-        if (pal && KA[6] > 0.3) { relleno = pal.roles.luz; linea = pal.roles.linea; }
-        if (ca > 0.5) { relleno = hex(combo[1]); linea = [0, 0, 0]; }
+        var lejos = Math.min(1, Math.abs(e.logoXY[0]) / 1.1 + Math.abs(e.logoXY[1]) / 0.6);   // fuera del centro, más chico
+        var half = lerp(lerp(0.55, 0.42, lejos), 0.75, ca) * rebote * (1 + 0.03 * pulso);
         var bob = 0.01 * Math.sin(2 * Math.PI * t / 4);
-        var planos = [[O_LOGO_L, linea], [O_LOGO_R, relleno]];
+        var planos = [[O_LOGO_L, e.logoLin], [O_LOGO_R, e.logoRel]];
         for (i = 0; i < 2; i++) {
             var o = planos[i][0], cl = planos[i][1];
             enviar(o, ["v", "enable", 1]);
-            enviar(o, ["v", "position", 0, r4(bob), 0]);
+            enviar(o, ["v", "position", r4(e.logoXY[0]), r4(e.logoXY[1] + bob), 0]);
             enviar(o, ["v", "scale", r4(half), r4(half / LOGO.aspecto), 1]);
             enviar(o, ["v", "color", r4(cl[0]), r4(cl[1]), r4(cl[2]), r4(la)]);
         }
@@ -784,7 +944,8 @@ function bang() {
 
     // --- planos de video (cuadrados como el arte, con el mismo encuadre; la previa llena la ventana 16:9)
     planoVideo(O_V_ENT, e.ent.on ? e.ent.a : 0, base, panX, panY, 1);
-    planoVideo(O_V_REC, e.rec.a, base, panX, panY, 1);
+    planoVideo(O_V_REC, e.rec.a * ajV("recorrido", 1), base, panX, panY, 1);
+    enviar(O_V_REC, ["m", "rate", r2(lerp(0.4, 1.6, ajV("recorrido", 0)))]);
     planoVideo(O_V_PRE, e.pre.a, BASE, 0, 0, ASPECTO);
 
     // --- flash y negro (Master = K8, compartido)

@@ -94,6 +94,14 @@ Propuesta en `docs/propuesta_v0.2.md`. **Fase 1 implementada** (sin validar en M
 función, logo y cortinilla, suavizado general, interfaz nueva. Fase 2 pendiente: stickers, sello serigrafía,
 fondo extendido, guion con el artista, Ableton Link. Validación: `docs/validacion_v0.2.md`.
 
+## 4c. v0.4 (7 dic) — después de la primera función (6 dic), para el viernes 11
+
+Comentarios del artista y del operador → cambios (detalle en `docs/operacion.md`, ensayo en `docs/ensayo_v0.4.md`):
+pantalla completa con **lados en espejo** (shader; sin archivos nuevos), **foco** (B-K6/K7 = ajustes del último
+efecto: velocidad y frecuencia de Ondas, giro y gajos del Caleido, giro y profundidad del Túnel, lugar y color del
+Logo…), **tomar perillas** opcional y apagado por defecto, logo en su propio nodo (2.ª entrada del shader).
+Se conservan la transición animada, el caleido y la escena segura.
+
 ## 5. Cronograma (≈15 días)
 
 | Días | Fechas aprox. | Entregable |

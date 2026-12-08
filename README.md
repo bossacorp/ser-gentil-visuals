@@ -4,9 +4,10 @@ Visuales en vivo para el concierto de reggae: arte de cada canción separado en 
 en tiempo real desde Max con un **Akai LPD8**.
 
 - Plan, cronograma y mapa de controles → [`PLAN.md`](PLAN.md)
-- **Hoy (6 dic): [`docs/ensayo_hoy.md`](docs/ensayo_hoy.md)** — ensayo, flujo de la función y plan B (respaldo v0.1: `patches/ser_gentil_respaldo_v01.maxpat`)
+- **Viernes 11 dic: [`docs/ensayo_v0.4.md`](docs/ensayo_v0.4.md)** — ensayo de la v0.4 (pantalla completa, foco, perillas libres, logo con lugar y color)
+- Función del 6 dic: [`docs/ensayo_hoy.md`](docs/ensayo_hoy.md) · versión usada: etiqueta `v0.1_261206` · respaldo v0.1: `patches/ser_gentil_respaldo_v01.maxpat`
 - Videos del artista (v0.3): cortes en [`docs/cortes_v0.3.md`](docs/cortes_v0.3.md)
-- **Motor de visuales v0.2** → `patches/ser_gentil_motor.maxpat` · operación: [`docs/operacion.md`](docs/operacion.md) ·
+- **Motor de visuales v0.4** → `patches/ser_gentil_motor.maxpat` · operación: [`docs/operacion.md`](docs/operacion.md) ·
   validación pendiente: [`docs/validacion_v0.2.md`](docs/validacion_v0.2.md) · propuesta: [`docs/propuesta_v0.2.md`](docs/propuesta_v0.2.md)
 - Antes de cada commit: `bash tools/check.sh` (motor, simulador, shader, patch, archivos)
 

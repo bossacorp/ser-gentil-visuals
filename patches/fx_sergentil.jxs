@@ -1,36 +1,64 @@
 <jittershader name="fx_sergentil">
 	<description>
-	Efectos psicodélicos de Ser Gentil (banco B del LPD8). Se aplican a TODA la imagen (captura de
-	jit.gl.node "escena") antes del proyector. Todos combinables; cada parámetro 0–1 (0 = apagado).
-	  ondas     la imagen ondula como agua o raíces (el "Raíz" de The Hub)
-	  caleido   caleidoscopio de 6 gajos; "giro" lo hace girar (motor.js lo avanza con el tempo)
+	Efectos psicodélicos de Ser Gentil (v0.4). Se aplican a TODA la imagen (captura de jit.gl.node
+	"escena") antes del proyector. Todos combinables; cada cantidad 0–1 (0 = apagado).
+	  espejo    0–1: los lados de la pantalla (fuera del arte cuadrado) muestran el REFLEJO del arte,
+	            con menos color y luz hacia afuera (65 % en la orilla) → pantalla completa, con textura
+	            y sin perder elementos; el ojo se queda en el arte original.
+	            ladoi/ladod = orillas izq./der. del arte en unidades del mundo (alto = −1..1).
+	  tex1      (2.ª entrada) el LOGO, capturado en su propio nodo con fondo transparente: se pone encima
+	            de la escena ANTES de los efectos y NO se refleja (puede ir a los lados sin verse al revés).
+	            logocapa 0 = no usar la 2.ª entrada (respaldo: el logo vuelve al nodo de la escena).
+	            logoencima 0–1 = el logo se pone otra vez encima al final, limpio (motor.js lo sube cuando
+	            el caleido está encendido y el logo no está al centro, porque el caleido solo lee el centro).
+	  ondas     la imagen ondula como agua o raíces; tondas = su reloj (velocidad), ondasfrec = frecuencia
+	  caleido   caleidoscopio de "gajos" gajos; "giro" lo hace girar (motor.js lo avanza con el tempo)
 	  prisma    los canales de color se separan desde el centro (eco de color dub)
-	  arcoiris  el color gira según la luz de cada zona y avanza con el tiempo
+	  arcoiris  el color gira según la luz de cada zona; tarco = su reloj
 	  tono      rotación de color global (0–1 = una vuelta completa)
 	  pulso     0–1, golpe del beat (abre el prisma y empuja las ondas)
-	  tiempo    segundos (escalados por la velocidad elegida en el patch)
 	Misma estructura que fx_fraternidad.jxs (probado en función, The Hub 2026-11-26):
 	GLSL 1.2, textura rectangular, compatible con Max 8 y Max 9. motor.js lo controla con "param NOMBRE VALOR".
 	</description>
 	<param name="tex0" type="int" default="0" />
 	<param name="texdim0" type="vec2" state="TEXDIM0" />
-	<param name="tiempo" type="float" default="0." />
+	<param name="tex1" type="int" default="1" />
+	<param name="texdim1" type="vec2" state="TEXDIM1" />
+	<param name="logocapa" type="float" default="1." />
+	<param name="logoencima" type="float" default="0." />
+	<param name="espejo" type="float" default="0." />
+	<param name="ladoi" type="float" default="-1." />
+	<param name="ladod" type="float" default="1." />
+	<param name="tondas" type="float" default="0." />
 	<param name="ondas" type="float" default="0." />
+	<param name="ondasfrec" type="float" default="1." />
 	<param name="caleido" type="float" default="0." />
+	<param name="gajos" type="float" default="6." />
 	<param name="giro" type="float" default="0." />
 	<param name="prisma" type="float" default="0." />
 	<param name="arcoiris" type="float" default="0." />
+	<param name="tarco" type="float" default="0." />
 	<param name="tono" type="float" default="0." />
 	<param name="pulso" type="float" default="0." />
 	<language name="glsl" version="1.2">
 		<bind param="tex0" program="fp" />
 		<bind param="texdim0" program="fp" />
-		<bind param="tiempo" program="fp" />
+		<bind param="tex1" program="fp" />
+		<bind param="texdim1" program="fp" />
+		<bind param="logocapa" program="fp" />
+		<bind param="logoencima" program="fp" />
+		<bind param="espejo" program="fp" />
+		<bind param="ladoi" program="fp" />
+		<bind param="ladod" program="fp" />
+		<bind param="tondas" program="fp" />
 		<bind param="ondas" program="fp" />
+		<bind param="ondasfrec" program="fp" />
 		<bind param="caleido" program="fp" />
+		<bind param="gajos" program="fp" />
 		<bind param="giro" program="fp" />
 		<bind param="prisma" program="fp" />
 		<bind param="arcoiris" program="fp" />
+		<bind param="tarco" program="fp" />
 		<bind param="tono" program="fp" />
 		<bind param="pulso" program="fp" />
 		<program name="vp" type="vertex" source="sh.passthru.xform.vp.glsl" />
@@ -38,24 +66,71 @@
 <![CDATA[
 uniform sampler2DRect tex0;
 uniform vec2 texdim0;
-uniform float tiempo;
+uniform sampler2DRect tex1;
+uniform vec2 texdim1;
+uniform float logocapa;
+uniform float logoencima;
+uniform float espejo;
+uniform float ladoi;
+uniform float ladod;
+uniform float tondas;
 uniform float ondas;
+uniform float ondasfrec;
 uniform float caleido;
+uniform float gajos;
 uniform float giro;
 uniform float prisma;
 uniform float arcoiris;
+uniform float tarco;
 uniform float tono;
 uniform float pulso;
 varying vec2 texcoord0;
 
 // lee la textura sin salirse de las orillas (nunca aparece negro al ondular o reflejar)
-vec4 muestra(vec2 p) {
-	return texture2DRect(tex0, clamp(p, vec2(0.5), texdim0 - vec2(0.5)));
+vec3 lee(vec2 p) {
+	return texture2DRect(tex0, clamp(p, vec2(0.5), texdim0 - vec2(0.5))).rgb;
+}
+
+// ESPEJO: fuera del arte cuadrado se lee su reflejo (como un espejo en cada orilla del marco),
+// cada vez más apagado hacia la orilla de la pantalla. Todos los efectos leen a través de aquí,
+// así que ondas, caleido y prisma también se ven en los lados.
+vec3 escena(vec2 p) {
+	vec3 c = lee(p);
+	if (espejo <= 0.0) return c;
+	float a = (ladoi + texdim0.x / texdim0.y) * 0.5 * texdim0.y;   // orilla izq. del arte, en píxeles
+	float b = (ladod + texdim0.x / texdim0.y) * 0.5 * texdim0.y;   // orilla der.
+	float x = p.x;
+	float d = 0.0;
+	if (x < a) {
+		d = (a - x) / max(a, 1.0);
+		x = 2.0 * a - x;
+	} else if (x > b) {
+		d = (x - b) / max(texdim0.x - b, 1.0);
+		x = 2.0 * b - x;
+	} else {
+		return c;
+	}
+	x = clamp(x, a, b);
+	d = clamp(d, 0.0, 1.0);
+	vec3 r = lee(vec2(x, p.y));
+	r = mix(r, vec3(dot(r, vec3(0.299, 0.587, 0.114))), 0.35 * d) * (1.0 - 0.35 * d);   // eco: menos color y luz hacia afuera
+	return mix(c, r, espejo);
+}
+
+// escena (con espejo) + logo encima. El nodo del logo se borra a 0 0 0 0 y los planos se mezclan con
+// alfa normal: el color queda premultiplicado y el alfa al cuadrado → cobertura = raíz del alfa.
+vec3 muestra(vec2 p) {
+	vec3 c = escena(p);
+	if (logocapa <= 0.0) return c;
+	vec2 q = clamp(p * texdim1 / texdim0, vec2(0.5), texdim1 - vec2(0.5));
+	vec4 lg = texture2DRect(tex1, q);
+	float cob = sqrt(clamp(lg.a, 0.0, 1.0)) * logocapa;
+	return c * (1.0 - cob) + clamp(lg.rgb, 0.0, 1.0) * logocapa;
 }
 
 // color con separación de canales (prisma) alrededor del centro c
 vec3 muestraPrisma(vec2 p, vec2 c, float k) {
-	if (k <= 0.0) return muestra(p).rgb;
+	if (k <= 0.0) return muestra(p);
 	vec2 off = (p - c) * k;
 	return vec3(muestra(p + off).r, muestra(p).g, muestra(p - off).b);
 }
@@ -78,23 +153,24 @@ void main() {
 	vec2 p = texcoord0;
 	vec2 n = p / dim;
 
-	// ONDAS: dos ondas cruzadas que cambian lento; el pulso las empuja
+	// ONDAS: dos ondas cruzadas; tondas = reloj propio (velocidad), ondasfrec = frecuencia; el pulso las empuja
 	if (ondas > 0.0) {
 		float k = ondas * dim.y * 0.02 * (1.0 + 0.6 * pulso);
-		vec2 d = vec2(sin(n.y * 18.0 + n.x * 7.0 + tiempo * 0.9) + 0.45 * sin(n.y * 51.0 - tiempo * 1.7),
-		              cos(n.x * 14.0 - tiempo * 0.7) + 0.40 * sin(n.x * 37.0 + n.y * 11.0 + tiempo * 1.3));
+		float f = ondasfrec;
+		vec2 d = vec2(sin((n.y * 18.0 + n.x * 7.0) * f + tondas * 0.9) + 0.45 * sin(n.y * 51.0 * f - tondas * 1.7),
+		              cos(n.x * 14.0 * f - tondas * 0.7) + 0.40 * sin((n.x * 37.0 + n.y * 11.0) * f + tondas * 1.3));
 		p += d * k;
 	}
 
 	float kp = prisma * (0.02 + 0.03 * pulso);
 	vec3 col = muestraPrisma(p, c, kp);
 
-	// CALEIDOSCOPIO: 6 gajos en espejo; el radio se pliega para quedarse dentro del arte cuadrado
+	// CALEIDOSCOPIO: "gajos" gajos en espejo; el radio se pliega para quedarse dentro del arte cuadrado
 	if (caleido > 0.0) {
 		vec2 q = (p - c) / dim.y;
 		float r = length(q);
 		float a = atan(q.y, q.x) + giro;
-		float seg = 6.2831853 / 6.0;
+		float seg = 6.2831853 / max(gajos, 2.0);
 		a = abs(mod(a, seg) - seg * 0.5);
 		float rr = 0.47 - abs(mod(r, 0.94) - 0.47);
 		vec2 pk = c + vec2(cos(a), sin(a)) * rr * dim.y;
@@ -103,9 +179,17 @@ void main() {
 
 	// ARCOÍRIS (según la luz) + ROTACIÓN DE TONO global
 	float l = dot(col, vec3(0.299, 0.587, 0.114));
-	float ang = tono * 6.2831853 + arcoiris * (l * 6.2831853 + tiempo * 0.6);
+	float ang = tono * 6.2831853 + arcoiris * (l * 6.2831853 + tarco * 0.6);
 	if (ang != 0.0) {
 		col = clamp(rotaTono(col, ang), 0.0, 1.0);
+	}
+
+	// LOGO limpio encima (solo si el caleido lo escondería: logo fuera del centro)
+	float le = logoencima * logocapa;
+	if (le > 0.0) {
+		vec4 lg = texture2DRect(tex1, clamp(texcoord0 * texdim1 / texdim0, vec2(0.5), texdim1 - vec2(0.5)));
+		float cob = sqrt(clamp(lg.a, 0.0, 1.0)) * le;
+		col = col * (1.0 - cob) + clamp(lg.rgb, 0.0, 1.0) * le;
 	}
 	gl_FragColor = vec4(col, 1.0);
 }

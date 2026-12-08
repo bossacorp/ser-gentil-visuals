@@ -1,4 +1,4 @@
-// Simulador mínimo del entorno js de Max para probar motor.js (v0.2) sin Max.
+// Simulador mínimo del entorno js de Max para probar motor.js (v0.4) sin Max.
 // Uso: node tools/sim/sim_motor.js <raíz del repo>
 const fs = require('fs'), vm = require('vm');
 const raiz = process.argv[2];
@@ -50,6 +50,12 @@ ok(ev('estado.fx.caleido.on') === true && ev('estado.fx.prisma.on') === false, '
 call('note', 46, 100, 1); T += 100; call('note', 47, 100, 1); correr(0.5);
 ok(ev('estado.fx.prisma.on') === true && ev('estado.fx.caleido.on') === true && ev('estado.fx.ondas.on') === false,
    'B3 + B4 juntos = Prisma (caleido sigue como estaba, ondas no cambia)');
+// v0.4: "tomar perillas" viene APAGADO → la perilla manda en cuanto se mueve (con suavizado)
+ok(ev('TOMAR') === false, 'tomar perillas apagado por defecto');
+call('cc', 64, 5, 1); correr(0.1);
+ok(Math.abs(ev('P.B[4].t') - 64 / 127) < 0.01 && ev('P.B[4].v') < 0.4, 'sin tomar: K5 va directo a su valor, suavizado');
+call('cc', 0, 5, 1); correr(1.5);
+call('tomar', 1);
 call('cc', 127, 5, 1);   // K5 = Viaje, arranca en 0 → no se toma
 ok(ev('P.B[4].t') === 0, 'K5 (Viaje) no salta: pide tomarla');
 call('cc', 2, 5, 1); call('cc', 90, 5, 1); correr(1.2);
@@ -61,6 +67,7 @@ ok(ev('P.B[0].v') > 0.9, 'Virar tomado al cruzar el valor');
 // volver al banco A: sus perillas deben pedir "tomar"
 call('note', 36 + 6, 100, 1);  // A7 = tap
 ok(ev('estado.banco') === 'A' && ev('P.A[1].pegado') === false, 'regreso al banco A: perillas por tomar');
+call('tomar', 0);
 // --- master compartido
 call('dial', 'B', 7, 0.5); correr(1.5);
 ok(Math.abs(ev('P.A[7].v') - 0.5) < 0.02, 'K8 Master es el mismo en ambos bancos');
@@ -124,6 +131,53 @@ if (hayVideos) {
   call('entauto', 0); call('cancion', 1); correr(2.5); ok(ev('estado.ent.on') === false, 'con "entrada animada" apagada no hay entrada');
   call('entauto', 1);
 } else console.log('  (sin videos locales: pruebas de video omitidas)');
+
+// --- v0.4: foco y ajustes
+call('note', 37, 100, 1); correr(1.5);                 // segura
+ok(ev('estado.foco') === 'general', 'después de Segura el foco es General');
+call('note', 47, 100, 1); correr(0.5);                 // B4 ondas
+ok(ev('estado.foco') === 'ondas', 'B4 Ondas → foco Ondas');
+ok(salidas.some(s => s[0] === 16 && s[1] === 'foco' && String(s[2]).indexOf('ONDAS') >= 0), 'la interfaz muestra el foco Ondas');
+const tA = ev('estado.tOndas'); correr(1); const vNormal = ev('estado.tOndas') - tA;
+call('cc', 127, 6, 1); correr(1.5); const tB = ev('estado.tOndas'); correr(1); const vRapida = ev('estado.tOndas') - tB;
+ok(vRapida > 3 * vNormal, 'K6 = velocidad de las ondas (×' + (vRapida / vNormal).toFixed(1) + ')');
+ok(Math.abs(ev('AJ.general[0]') - 0.5) < 1e-6, 'la velocidad general no cambió');
+call('cc', 0, 7, 1); correr(1.5);
+const of = ultimo(23, 'param', 'ondasfrec'); ok(of && of[3] < 0.5, 'K7 = frecuencia de las ondas (' + (of && of[3]) + ')');
+call('note', 46, 100, 1); correr(0.5);                 // B3 caleido
+ok(ev('estado.foco') === 'caleido' && Math.abs(ev('P.B[5].t') - 0.5) < 1e-6, 'B3 → foco Caleido, K6 muestra su propio ajuste');
+call('cc', 127, 7, 1); correr(2);
+const gj = ultimo(23, 'param', 'gajos'); ok(gj && Math.abs(gj[3] - 12) < 0.05, 'K7 = gajos del caleido (' + (gj && gj[3]) + ')');
+call('note', 46, 100, 1); correr(0.5);                 // apaga caleido
+ok(ev('estado.foco') === 'ondas' && Math.abs(ev('P.B[5].t') - 1) < 1e-6, 'al apagar el foco regresa al último encendido (Ondas, con sus ajustes)');
+call('key', 103); ok(ev('estado.foco') === 'general' && ev('estado.fx.ondas.on'), 'tecla g: foco General sin apagar Ondas');
+call('cc', 64, 7, 1); correr(1.5);
+const tn = ultimo(23, 'param', 'tono'); ok(tn && Math.abs(tn[3] - 64 / 127) < 0.02, 'foco General: K7 = Tono');
+// logo: lugar y color
+call('note', 50, 100, 1); correr(0.3);
+ok(ev('estado.foco') === 'logo', 'B7 Logo → foco Logo');
+call('cc', 40, 6, 1); call('cc', 127, 7, 1); correr(0.1);   // 40/127 → lugar 2 (arriba der.) · color: último (Ciclo)
+const p0 = ultimo(21, 'position'); correr(2); const p1 = ultimo(21, 'position');
+ok(p1 && p1[3] > 1.0 && p1[4] > 0.5 && p0[3] < p1[3], 'K6 lleva el logo a "arriba der." deslizándose (' + (p1 && p1.slice(3, 5).join(',')) + ')');
+call('cc', 85, 7, 1); correr(2);                       // 85/127 → Carbón
+const lc = ultimo(21, 'color'); ok(lc && lc[3] < 0.15 && lc[4] < 0.15, 'K7 = color del logo (Carbón ' + (lc && lc.slice(3, 6).join(',')) + ')');
+ok(salidas.some(s => s[0] === 21 && s[1] === 'v' && s[2] === 'drawto' && s[3] === 'logo'), 'el logo se dibuja en su propio nodo');
+call('logocapa', 0);
+ok(ultimo(21, 'drawto')[3] === 'escena' && ultimo(23, 'param', 'logocapa')[3] === 0, 'respaldo logocapa 0: logo de vuelta en la escena');
+call('logocapa', 1);
+// lados en espejo
+const es = ultimo(23, 'param', 'espejo'); const li = ultimo(23, 'param', 'ladoi'), ld = ultimo(23, 'param', 'ladod');
+ok(es && es[3] === 1 && li && Math.abs(li[3] + 1) < 0.01 && Math.abs(ld[3] - 1) < 0.01, 'lados en espejo encendidos, orillas del arte en ±1');
+call('key', 101); correr(1.2); ok(ultimo(23, 'param', 'espejo')[3] === 0, 'tecla e: lados de color (fundido)');
+call('key', 101); correr(1.2);
+call('dial', 'A', 0, 1); correr(1.5);
+ok(ultimo(23, 'param', 'ladoi')[3] < -1.5, 'con Encuadre al máximo el arte ya llena el ancho (orilla ' + ultimo(23, 'param', 'ladoi')[3] + ')');
+call('key', 118); correr(2); ok(ultimo(23, 'param', 'espejo')[3] === 0, 'la previa 16:9 no se refleja');
+call('key', 118); correr(2);
+// segura regresa todo
+call('note', 37, 100, 1); correr(1.5);
+ok(ev('estado.foco') === 'general' && ev('AJ.ondas[0]') === 0.5 && ev('AJ.logo[0]') === 0 && ev('AJ.general[1]') === 0,
+   'Segura: foco General y todos los ajustes a su valor base');
 
 // --- aprender (24 pasos)
 call('aprender');
