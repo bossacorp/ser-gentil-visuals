@@ -1,8 +1,11 @@
 // demo_estados.js — corre motor.js con un guion de eventos (como un operador con el LPD8) y escribe
 // el estado de todas las salidas en cada cuadro (JSONL) para demo_render.py.
 // Uso: node tools/sim/demo_estados.js <raíz> <guion.json> <salida.jsonl> [fps=30]
-//   guion.json: {"bpm": 76, "duracion": 65, "eventos": [[t, "cmd", ...args]], "subtitulos": [[t0, t1, "texto"]]}
-//   cmd: init | cancion i | key ascii | uipad A|B k | dial A|B k v | rampa A|B k v0 v1 t1
+//   guion.json: {"bpm": 76, "duracion": 65, "eventos": [[t, "cmd", ...args]], "subtitulos": [[t0, t1, "texto"]],
+//                "etiquetas": [[t0, t1, "texto fijo arriba a la izquierda (p. ej. variante 3B)"]]}
+//   cmd: init | cancion i | key ascii | uipad A|B k | dial A|B k v | rampa A|B k v0 v1 t1 | cualquier mensaje del
+//        motor (entauto 0, lados 1, foco general, tomar 1…)
+//   v0.4: sigue también los videos (salidas 24–26: read/start/stop/frame/loop/rate) → posición en segundos.
 const fs = require('fs'), vm = require('vm');
 const [raiz, guionPath, outPath, fpsArg] = process.argv.slice(2);
 const G = JSON.parse(fs.readFileSync(guionPath, 'utf8'));
@@ -15,6 +18,12 @@ function recibir(o, partes) {
   const e = est[o] = est[o] || {};
   if (partes[0] === 'v') e[partes[1]] = partes.slice(2);
   else if (partes[0] === 'm' && partes[1] === 'importmovie') e.archivo = partes[2];
+  else if (partes[0] === 'm' && o >= 24) {
+    const [, que, v] = partes;
+    if (que === 'read') { e.video = v; e.pos = 0; e.corre = false; e.rate = e.rate || 1; }
+    else if (que === 'loop') e.loop = v; else if (que === 'frame') e.pos = v / 24;
+    else if (que === 'start') e.corre = true; else if (que === 'stop') e.corre = false; else if (que === 'rate') e.rate = v;
+  }
   else if (partes[0] === 'param') { e.param = e.param || {}; e.param[partes[1]] = partes[2]; }
   else if (o >= 13) e[partes[0]] = partes.slice(1);
 }
@@ -43,11 +52,16 @@ for (let f = 0; f < N; f++) {
     if (x >= 1) rampas.splice(i, 1);
   }
   call('bang');
+  for (const o of [24, 25, 26]) { const e = est[o]; if (e && e.corre) e.pos = (e.pos || 0) + (e.rate || 1) / FPS; }
+  let tag = '', tagA = 0;
+  for (const [a, b, txt] of G.etiquetas || []) {
+    if (t >= a && t < b) { tag = txt; tagA = Math.min(1, (t - a) / 0.4, (b - t) / 0.4); }
+  }
   let sub = '', subA = 0;
   for (const [a, b, txt] of G.subtitulos || []) {
     if (t >= a && t < b) { sub = txt; subA = Math.min(1, (t - a) / 0.4, (b - t) / 0.4); }
   }
-  out.write(JSON.stringify({ f, t: +t.toFixed(3), sub, subA: +subA.toFixed(3), est }) + '\n');
+  out.write(JSON.stringify({ f, t: +t.toFixed(3), sub, subA: +subA.toFixed(3), tag, tagA: +tagA.toFixed(3), est }) + '\n');
 }
 out.end();
 console.log(`${N} cuadros · ${G.duracion} s a ${FPS} fps → ${outPath}`);
