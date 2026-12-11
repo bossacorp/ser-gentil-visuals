@@ -58,9 +58,9 @@ KNOBS = {
           ("Master", "El mismo Master del banco A", 1.0)],
 }
 UI_SEL = ["dialA", "dialB", "ledA", "ledB", "titulo", "guion", "banco", "panelA", "panelB", "efectos", "paleta",
-          "swatch", "beat", "status", "menu", "cortauto", "entauto", "previa", "foco", "tomar", "lados", "logocapa"]
+          "swatch", "beat", "status", "menu", "cortauto", "entauto", "previa", "foco", "tomar", "lados", "logocapa", "grid"]
 
-p = Patch("Ser Gentil — motor de visuales v0.4", target=8, size=(1300, 860))
+p = Patch("Ser Gentil — motor de visuales v0.5 · The Grid", target=8, size=(1300, 860))
 
 
 def hint(bid, text):
@@ -83,7 +83,7 @@ p.panel((930, 564, 350, 186), x=2600, y=1350)                       # TÉCNICO
 
 # ------------------------------------------------------------------ MOTOR (js)
 p.section("CONTROL: motor.js — canciones, bancos del LPD8, animación, efectos (ver patches/motor.js)", 30, 330, w=640)
-js = p.obj("js motor.js", 30, 360, w=640, io=(1, 27))
+js = p.obj("js motor.js", 30, 360, w=640, io=(1, 28))
 
 p.section("INICIO: carga configuración, logo y la primera canción", 30, 60, w=420)
 lb = p.obj("loadbang", 30, 90)
@@ -372,6 +372,26 @@ p.connect(t_lc, 0, pre_lc, 0); p.connect(pre_lc, 0, js, 0)
 a_set("logocapa", t_lc, 850, 600)
 p.comment("logo en capa propia", 760, 600, w=120, pres=(1176, 690, 100, 30), size=9.0)
 
+# ------------------------------------------------------------------ THE GRID (v0.5): el público desde su celular
+p.section("THE GRID: toques del público (Grid Server → OSC :9000) → js · compás y canción del js → Grid Server :9100",
+          700, 650, w=620)
+udp_in = p.obj("udpreceive 9000", 700, 680)
+p.connect(udp_in, 0, js, 0)
+udp_out = p.obj("udpsend 192.168.1.10 9100", 900, 740, w=180)
+p.connect(js, 27, udp_out, 0)
+m_host = p.msg("host 192.168.1.10", 900, 710, pres=(1060, 722, 140, 22))
+hint(m_host, "IP de la Linux Mint (la que corre el Grid Server). Edítala con doble clic y dale clic.")
+p.connect(m_host, 0, udp_out, 0)
+t_grid = p.ui("toggle", 700, 740, 18, 18, pres=(942, 724, 18, 18))
+hint(t_grid, "Encendido: los toques del público mueven la escena y el motor manda el compás (tap tempo) y la canción al Grid Server.")
+pre_grid = p.obj("prepend grid", 730, 740)
+p.connect(t_grid, 0, pre_grid, 0); p.connect(pre_grid, 0, js, 0)
+a_set("grid", t_grid, 820, 770)
+p.comment("The Grid → IP Linux Mint:", 760, 740, w=120, pres=(962, 724, 100, 20), size=9.0)
+p.comment("No abras grid-router.maxpat en esta misma Mac: los dos escuchan el puerto 9000. "
+          "Contrato: /grid/visual|fx|vote/1-3 entra · /show/bar y /show/song salen. Detalle en docs/the_grid.md",
+          700, 800, w=420, color=GRIS)
+
 # ------------------------------------------------------------------ CÓMO USAR
 p.usage_notes([
     "Antes: en la raíz del repo  python3 tools/assets.py pull. Abre este patch desde patches/ (busca motor.js y fx_sergentil.jxs aquí).",
@@ -379,6 +399,7 @@ p.usage_notes([
     "Perillas: mandan en cuanto se mueven (suave). 'tomar perillas' = esperan a pasar por su valor, como en v0.3.",
     "FOCO: el último efecto que encendiste (o el logo). B-K6 y B-K7 son sus ajustes; la barra amarilla dice cuáles. g = General.",
     "Viaje (B · K5) sube todos los efectos a la vez. B3 + B4 juntos = Prisma · B5 + B6 = Recorrido. Tap tempo (A7) marca el pulso.",
+    "The Grid (técnico): celulares → verde destaca un personaje · amarilla golpe al compás · roja viaje de 16 compases. Tap tempo = compás. docs/the_grid.md",
     "Detalle: docs/operacion.md · Ensayo: docs/ensayo_v0.4.md",
 ], pres=(20, 624, 900, 126), x=1700, y=1200)
 

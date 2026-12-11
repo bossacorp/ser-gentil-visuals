@@ -1,4 +1,4 @@
-# Mapa de cables — Ser Gentil — motor de visuales v0.4
+# Mapa de cables — Ser Gentil — motor de visuales v0.5 · The Grid
 
 | # | Desde (outlet) | Hacia (inlet) |
 |---|---|---|
@@ -105,20 +105,20 @@
 | 101 | `qmetro 16` (0) | `jit.movie @output_texture 1 @drawto ser_gentil @autostart 0 @loop 0 @vol 0` (0) |
 | 102 | `js motor.js` (14) | `jit.gl.gridshape ser_gentil @shape plane @layer 60 @blend_enable 1 @depth_enable 0 @lighting_enable 0 @transform_reset 1 @color 1 1 1 0 @scale 3 3 1` (0) |
 | 103 | `js motor.js` (15) | `jit.gl.gridshape ser_gentil @shape plane @layer 70 @blend_enable 1 @depth_enable 0 @lighting_enable 0 @transform_reset 1 @color 0 0 0 1 @scale 3 3 1` (0) |
-| 104 | `js motor.js` (16) | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (0) |
-| 105 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (4) | `prepend set` (0) |
+| 104 | `js motor.js` (16) | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (0) |
+| 105 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (4) | `prepend set` (0) |
 | 106 | `prepend set` (0) | `[comentario] —` (0) |
-| 107 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (5) | `prepend set` (0) |
+| 107 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (5) | `prepend set` (0) |
 | 108 | `prepend set` (0) | `[comentario] ` (0) |
-| 109 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (6) | `prepend set` (0) |
+| 109 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (6) | `prepend set` (0) |
 | 110 | `prepend set` (0) | `[comentario] BANCO A · ESCENA` (0) |
-| 111 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (12) | `prepend bgcolor` (0) |
+| 111 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (12) | `prepend bgcolor` (0) |
 | 112 | `prepend bgcolor` (0) | `[panel]` (0) |
-| 113 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (9) | `prepend set` (0) |
+| 113 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (9) | `prepend set` (0) |
 | 114 | `prepend set` (0) | `[comentario] sin efectos` (0) |
-| 115 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (10) | `prepend set` (0) |
+| 115 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (10) | `prepend set` (0) |
 | 116 | `prepend set` (0) | `[comentario] —` (0) |
-| 117 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (11) | `route 0 1 2 3 4` (0) |
+| 117 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (11) | `route 0 1 2 3 4` (0) |
 | 118 | `route 0 1 2 3 4` (0) | `prepend bgcolor` (0) |
 | 119 | `prepend bgcolor` (0) | `[panel]` (0) |
 | 120 | `route 0 1 2 3 4` (1) | `prepend bgcolor` (0) |
@@ -129,19 +129,19 @@
 | 125 | `prepend bgcolor` (0) | `[panel]` (0) |
 | 126 | `route 0 1 2 3 4` (4) | `prepend bgcolor` (0) |
 | 127 | `prepend bgcolor` (0) | `[panel]` (0) |
-| 128 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (18) | `prepend set` (0) |
+| 128 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (18) | `prepend set` (0) |
 | 129 | `prepend set` (0) | `[comentario] FOCO GENERAL` (0) |
 | 130 | `[msg] foco general` (0) | `js motor.js` (0) |
-| 131 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (13) | `prepend set` (0) |
+| 131 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (13) | `prepend set` (0) |
 | 132 | `prepend set` (0) | `[msg] ` (0) |
-| 133 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (7) | `prepend bgcolor` (0) |
+| 133 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (7) | `prepend bgcolor` (0) |
 | 134 | `prepend bgcolor` (0) | `[panel]` (0) |
-| 135 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (8) | `prepend bgcolor` (0) |
+| 135 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (8) | `prepend bgcolor` (0) |
 | 136 | `prepend bgcolor` (0) | `[panel]` (0) |
-| 137 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (0) | `route 0 1 2 3 4 5 6 7` (0) |
-| 138 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (1) | `route 0 1 2 3 4 5 6 7` (0) |
-| 139 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (2) | `route 0 1 2 3 4 5 6 7` (0) |
-| 140 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (3) | `route 0 1 2 3 4 5 6 7` (0) |
+| 137 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (0) | `route 0 1 2 3 4 5 6 7` (0) |
+| 138 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (1) | `route 0 1 2 3 4 5 6 7` (0) |
+| 139 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (2) | `route 0 1 2 3 4 5 6 7` (0) |
+| 140 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (3) | `route 0 1 2 3 4 5 6 7` (0) |
 | 141 | `[button]` (0) | `prepend uipad A 0` (0) |
 | 142 | `prepend uipad A 0` (0) | `js motor.js` (0) |
 | 143 | `route 0 1 2 3 4 5 6 7` (0) | `[toggle]` (0) |
@@ -254,28 +254,28 @@
 | 250 | `prepend dial B 7` (0) | `js motor.js` (0) |
 | 251 | `route 0 1 2 3 4 5 6 7` (7) | `prepend set` (0) |
 | 252 | `prepend set` (0) | `[live.dial] B8_Master` (0) |
-| 253 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (14) | `[umenu]` (0) |
+| 253 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (14) | `[umenu]` (0) |
 | 254 | `[umenu]` (0) | `prepend cancion` (0) |
 | 255 | `prepend cancion` (0) | `js motor.js` (0) |
 | 256 | `[toggle]` (0) | `prepend cortauto` (0) |
 | 257 | `prepend cortauto` (0) | `js motor.js` (0) |
-| 258 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (15) | `prepend set` (0) |
+| 258 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (15) | `prepend set` (0) |
 | 259 | `prepend set` (0) | `[toggle]` (0) |
 | 260 | `[msg] cortinilla` (0) | `js motor.js` (0) |
 | 261 | `[toggle]` (0) | `prepend entauto` (0) |
 | 262 | `prepend entauto` (0) | `js motor.js` (0) |
-| 263 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (16) | `prepend set` (0) |
+| 263 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (16) | `prepend set` (0) |
 | 264 | `prepend set` (0) | `[toggle]` (0) |
 | 265 | `[msg] previa` (0) | `js motor.js` (0) |
-| 266 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (17) | `prepend set` (0) |
+| 266 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (17) | `prepend set` (0) |
 | 267 | `prepend set` (0) | `[toggle]` (0) |
 | 268 | `[toggle]` (0) | `prepend lados` (0) |
 | 269 | `prepend lados` (0) | `js motor.js` (0) |
-| 270 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (20) | `prepend set` (0) |
+| 270 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (20) | `prepend set` (0) |
 | 271 | `prepend set` (0) | `[toggle]` (0) |
 | 272 | `[toggle]` (0) | `prepend tomar` (0) |
 | 273 | `prepend tomar` (0) | `js motor.js` (0) |
-| 274 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (19) | `prepend set` (0) |
+| 274 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (19) | `prepend set` (0) |
 | 275 | `prepend set` (0) | `[toggle]` (0) |
 | 276 | `key` (0) | `prepend key` (0) |
 | 277 | `prepend key` (0) | `js motor.js` (0) |
@@ -304,5 +304,12 @@
 | 300 | `notein` (2) | `[number]` (0) |
 | 301 | `[toggle]` (0) | `prepend logocapa` (0) |
 | 302 | `prepend logocapa` (0) | `js motor.js` (0) |
-| 303 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa` (21) | `prepend set` (0) |
+| 303 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (21) | `prepend set` (0) |
 | 304 | `prepend set` (0) | `[toggle]` (0) |
+| 305 | `udpreceive 9000` (0) | `js motor.js` (0) |
+| 306 | `js motor.js` (27) | `udpsend 192.168.1.10 9100` (0) |
+| 307 | `[msg] host 192.168.1.10` (0) | `udpsend 192.168.1.10 9100` (0) |
+| 308 | `[toggle]` (0) | `prepend grid` (0) |
+| 309 | `prepend grid` (0) | `js motor.js` (0) |
+| 310 | `route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid` (22) | `prepend set` (0) |
+| 311 | `prepend set` (0) | `[toggle]` (0) |

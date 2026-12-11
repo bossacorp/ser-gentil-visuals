@@ -4,6 +4,7 @@ Visuales en vivo para el concierto de reggae: arte de cada canción separado en 
 en tiempo real desde Max con un **Akai LPD8**.
 
 - Plan, cronograma y mapa de controles → [`PLAN.md`](PLAN.md)
+- **The Grid (v0.5): el público mueve la escena desde su celular → [`docs/the_grid.md`](docs/the_grid.md)** (servidor: repo `dubstudio-the-grid`, rama `claude/ser-gentil`)
 - **Viernes 11 dic: [`docs/ensayo_v0.4.md`](docs/ensayo_v0.4.md)** — ensayo de la v0.4 (pantalla completa, foco, perillas libres, logo con lugar y color)
 - Función del 6 dic: [`docs/ensayo_hoy.md`](docs/ensayo_hoy.md) · versión usada: etiqueta `v0.1_261206` · respaldo v0.1: `patches/ser_gentil_respaldo_v01.maxpat`
 - Videos del artista (v0.3): cortes en [`docs/cortes_v0.3.md`](docs/cortes_v0.3.md)

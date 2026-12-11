@@ -1,5 +1,5 @@
 /*
- * motor.js v0.4 — motor de visuales de Ser Gentil (objeto [js motor.js] en ser_gentil_motor.maxpat)
+ * motor.js v0.5 — motor de visuales de Ser Gentil (objeto [js motor.js] en ser_gentil_motor.maxpat)
  * JavaScript clásico de Max (ES5): funciona en Max 8 y Max 9.
  *
  * Lee (rutas relativas a la raíz del repo, calculada desde la ubicación del patch):
@@ -30,16 +30,31 @@
  *   - El logo se dibuja en su propio nodo ("logo"): puede ir a los lados sin reflejarse al revés y los
  *     efectos (caleido, ondas) lo siguen tocando.
  *
+ * THE GRID (v0.5): el público toca la grilla 3×3 en su celular (repo dubstudio-the-grid, rama ser-gentil).
+ *   Entra por [udpreceive 9000] con el contrato de The Grid; cada celda muestra un personaje de la canción:
+ *     /grid/visual/1-3  VERDE, al instante: DESTACA ese personaje (crece y brilla ~2.5 s, el resto se apaga un poco)
+ *     /grid/fx/1-3      AMARILLA, ya cuantizada al compás por el servidor: destaca su elemento + un golpe
+ *                       1 Flash · 2 Mal registro · 3 Eco dub (estela que se va en ~2 compases)
+ *     /grid/vote/1-3    ROJA, ganador de la ventana de 16 compases: VIAJE durante 16 compases
+ *                       1 Caleidoscopio · 2 Ondas · 3 Túnel (al terminar se apaga solo)
+ *     /grid/lock/<col> 1|0  columna bloqueada por el operador (bloquear la roja termina el viaje)
+ *   Sale por la salida 27 → [udpsend <ip-linux-mint> 9100]: /show/bar <n> (el compás sale del tap tempo del
+ *   operador: The Grid cuantiza al pulso de la banda) y /show/song <1-5> (los celulares cambian de personajes).
+ *   Interruptor "The Grid" (mensaje grid 0|1): apagado, no recibe toques ni manda compás.
+ *   Qué personaje va en cada celda: tabla GRID abajo (debe coincidir con web/public/sergentil/botones.json).
+ *
  * Mensajes que recibe:
  *   init · bang (cuadro) · note <tono> <vel> <canal> · cc <valor> <num> <canal>
  *   dial <A|B> <k> <0-1> · uipad <A|B> <k> · cancion <i> · key <ascii> · cortauto <0|1>
  *   cortinilla · aprender · raiz <ruta> · tomar <0|1> · lados <0|1> · foco <nombre> · logocapa <0|1>
+ *   grid <0|1> · /grid/visual/<n> · /grid/fx/<n> · /grid/vote/<n> · /grid/lock/<col> <0|1>
  *
  * Salidas:
  *   0–7 capas de escena · 8–12 tintas   ("m ..." → jit.matrix, "v ..." → jit.gl.videoplane, vía [route m v])
  *   13 eco (feedback) · 14 flash · 15 negro · 16 interfaz · 17 jit.world · 18–19 marco izq./der.
  *   20 logo línea · 21 logo relleno ([route m v]) · 22 fondo de cortinilla · 23 shader (param ...)
  *   24 video ENTRADA · 25 video RECORRIDO · 26 video PREVIA  ([route m v]: m → jit.movie, v → jit.gl.videoplane)
+ *   27 THE GRID (/show/bar, /show/song → [udpsend])
  *
  * Videos (v0.3, animación de portadas del artista):
  *   entrada   canciones/<id>/video/entrada.mp4   8 s; suena sola al cambiar de canción (tras la cortinilla) y se
@@ -54,11 +69,11 @@
 
 autowatch = 1;
 inlets = 1;
-outlets = 27;
+outlets = 28;
 
 var N_ESC = 8, N_TIN = 5;
 var O_ECO = 13, O_FLASH = 14, O_NEGRO = 15, O_UI = 16, O_WORLD = 17, O_MARCO_I = 18, O_MARCO_D = 19;
-var O_LOGO_L = 20, O_LOGO_R = 21, O_CORT = 22, O_FX = 23, O_V_ENT = 24, O_V_REC = 25, O_V_PRE = 26;
+var O_LOGO_L = 20, O_LOGO_R = 21, O_CORT = 22, O_FX = 23, O_V_ENT = 24, O_V_REC = 25, O_V_PRE = 26, O_GRID = 27;
 var ENTRADA_S = 8.0, ENTRADA_FUNDE = 1.5;   // duración del clip de entrada y del fundido a las capas
 
 var BASE = 1.0;
@@ -102,6 +117,20 @@ var FX_NOMBRE = {ondas: "Ondas", caleido: "Caleidoscopio", prisma: "Prisma", arc
 var COMBOS = [["#034e00", "#fec515"], ["#fec515", "#fe99fc"], ["#034e00", "#fe99fc"], ["#eb542b", "#fec515"],
               ["#eb542b", "#fe99fc"], ["#202020", "#fe99fc"], ["#202020", "#fec515"], ["#202020", "#eb542b"],
               ["#eb542b", "#034e00"]];
+
+// THE GRID: qué capa destaca cada celda, por canción (nombre del PNG sin número ni extensión).
+// verde = 3 personajes (al instante) · amarilla = 3 elementos (al compás, con golpe). "" = sin capa (solo el golpe).
+// La misma tabla vive en dubstudio-the-grid: web/public/sergentil/botones.json (el arte de cada botón).
+var GRID = {
+    "01_densidad":    {verde: ["mujer", "perro", "auto"],        amarilla: ["ola_oscura", "mar_y_barca", ""]},
+    "02_mi_raiz":     {verde: ["perro", "luna", "barco"],        amarilla: ["copa", "isla", ""]},
+    "03_desierto":    {verde: ["mujer", "oso", "calavera"],      amarilla: ["rocas", "fondo", ""]},
+    "04_cordon":      {verde: ["mujer", "reunion", "combi"],     amarilla: ["fogata", "yuca", "primer_plano"]},
+    "05_por_siempre": {verde: ["mujer", "oso", "leon"],          amarilla: ["luna", "nubes_masa", "estrellas"]}
+};
+var GRID_VIAJE = ["caleido", "ondas", "tunel"];   // roja 1-3
+var GRID_DEST_S = 2.5;                             // cuánto dura el destacado (s)
+var GRID_VIAJE_COMPASES = 16;
 
 var RAIZ = null;
 var CANCIONES = [];
@@ -222,7 +251,10 @@ function reiniciarEstado() {
         espejo: true, espA: 1,
         logoCapa: true,
         gajos: 6, tOndas: 0, tArco: 0,
-        logoXY: [0, 0], logoRel: null, logoLin: null
+        logoXY: [0, 0], logoRel: null, logoLin: null,
+        // v0.5 The Grid
+        grid: {on: true, lock: {}, viaje: null, viajeHasta: 0, barIdx: null, barN: 0, toques: 0},
+        dest: [0, 0, 0, 0, 0, 0, 0, 0], destHasta: [0, 0, 0, 0, 0, 0, 0, 0], ecoPulso: 0
     };
     for (var j = 0; j < N_TIN; j++) estado.rr.push([0, 0]);
     for (var i = 0; i < FX.length; i++) estado.fx[FX[i]] = {on: false, a: 0};
@@ -361,7 +393,7 @@ function init() {
     estado.cambioA = 1;
     cargar(0);
     sincronizarUI();
-    post("motor.js v0.4: raíz " + RAIZ + " · " + CANCIONES.length + " canciones · " + FAMILIAS.length + " familias de paletas" +
+    post("motor.js v0.5 (The Grid): raíz " + RAIZ + " · " + CANCIONES.length + " canciones · " + FAMILIAS.length + " familias de paletas" +
          (LOGO ? " · logo" : " · SIN logo") + "\n");
 }
 
@@ -409,6 +441,8 @@ function cargar(i) {
     uiForzar("menu", "set", i);
     uiForzar("titulo", (i + 1) + ". " + s.titulo);
     uiForzar("guion", s.guion || "");
+    for (k = 0; k < N_ESC; k++) { estado.dest[k] = 0; estado.destHasta[k] = 0; }
+    gridSalida("/show/song", i + 1);
     informar();
 }
 
@@ -526,6 +560,8 @@ function escenaSegura() {
     e.logo.on = false; e.cort.manual = false; e.combo = null;
     for (var i = 0; i < FX.length; i++) e.fx[FX[i]].on = false;
     e.rec.on = false;
+    e.grid.viaje = null; e.ecoPulso = 0;
+    for (var d = 0; d < N_ESC; d++) e.destHasta[d] = 0;
     if (e.ent.on) e.ent.t = Math.max(e.ent.t, ENTRADA_S - ENTRADA_FUNDE);   // la entrada se funde ya
     reiniciarPerillas();
     reiniciarAjustes();
@@ -635,11 +671,80 @@ function pedirSiguiente() {
     else status("APRENDER: gira la PERILLA " + (a.paso - 15) + " (" + PERILLAS.A[a.paso - 16] + " / " + PERILLAS.B[a.paso - 16] + ")");
 }
 function anything() {
-    if (messagename === "aprender") {
+    if (messagename.indexOf("/grid/") === 0) {
+        gridOSC(messagename, arguments.length ? arguments[0] : 1);
+    } else if (messagename === "aprender") {
         aprender = {paso: 0, usados: {}, nuevo: {pads: [], pads_b: [], perillas: []}};
         pedirSiguiente();
     } else {
         post("motor.js: mensaje desconocido " + messagename + "\n");
+    }
+}
+
+// ---------------------------------------------------------------- THE GRID (v0.5)
+function gridSalida(dir, n) { if (estado.grid.on) outlet(O_GRID, dir, n); }
+function grid(v) {
+    var g = estado.grid;
+    g.on = v ? true : false;
+    if (!g.on && g.viaje) terminarViaje();
+    ui("grid", g.on ? 1 : 0);
+    if (g.on && actual >= 0) gridSalida("/show/song", actual + 1);
+    informar();
+}
+// índice (en la canción actual) de la capa cuyo archivo termina en "_<nombre>.png"; −1 si no hay
+function capaGrid(nombre) {
+    var s = CANCIONES[actual];
+    if (!s || !nombre) return -1;
+    for (var k = 0; k < s.escena.length && k < N_ESC; k++) {
+        var a = s.escena[k].archivo;
+        if (a.substr(a.length - nombre.length - 5) === "_" + nombre + ".png") return k;
+    }
+    return -1;
+}
+function destacar(k) {
+    if (k < 0) return;
+    estado.destHasta[k] = ahora() + GRID_DEST_S;
+}
+function ponerFx(n, on) {
+    if (estado.fx[n].on === on) return;
+    estado.fx[n].on = on; encendido(n, on); mostrarEfectos();
+}
+function terminarViaje() {
+    var g = estado.grid;
+    if (g.viaje) ponerFx(g.viaje, false);
+    g.viaje = null; g.viajeHasta = 0;
+    leds();
+}
+function gridOSC(dir, v) {
+    var g = estado.grid, partes = dir.split("/");    // ["", "grid", col, n]
+    var col = partes[2], n = Math.floor(Number(partes[3]));
+    if (!g.on || actual < 0) return;
+    if (col === "lock") {
+        g.lock[partes[3]] = v ? true : false;
+        if (partes[3] === "vote" && v) terminarViaje();
+        informar();
+        return;
+    }
+    if (!(n >= 1 && n <= 3)) { post("motor.js: The Grid, mensaje desconocido " + dir + "\n"); return; }
+    var tabla = GRID[CANCIONES[actual].id] || {verde: [], amarilla: []};
+    g.toques++;
+    if (col === "visual") {
+        destacar(capaGrid(tabla.verde[n - 1]));
+    } else if (col === "fx") {
+        destacar(capaGrid(tabla.amarilla[n - 1]));
+        if (n === 1) estado.flashA = Math.max(estado.flashA, 0.7);
+        else if (n === 2) golpeRegistro(0.8);
+        else estado.ecoPulso = 1;
+    } else if (col === "vote") {
+        var fx = GRID_VIAJE[n - 1];
+        if (g.viaje && g.viaje !== fx) ponerFx(g.viaje, false);
+        ponerFx(fx, true);
+        g.viaje = fx;
+        g.viajeHasta = ahora() + GRID_VIAJE_COMPASES * 4 * 60 / estado.bpm;
+        leds();
+        informar();
+    } else {
+        post("motor.js: The Grid, mensaje desconocido " + dir + "\n");
     }
 }
 
@@ -686,7 +791,8 @@ function informar() {
            " | " + Math.round(e.bpm) + " bpm" +
            (e.negro ? " | NEGRO" : "") + (e.cort.manual ? " | CORTINILLA" : "") +
            (e.espejo ? "" : " | lados de color") + (TOMAR ? " | tomar perillas" : "") +
-           (sueltas.length ? " | perillas por tomar: " + sueltas.join(",") : ""));
+           (sueltas.length ? " | perillas por tomar: " + sueltas.join(",") : "") +
+           (e.grid.on ? " | THE GRID" + (e.grid.viaje ? ": viaje " + FX_NOMBRE[e.grid.viaje] : "") : ""));
 }
 
 // ---------------------------------------------------------------- animación (un cuadro)
@@ -712,6 +818,13 @@ function bang() {
     e.tm = acerca(e.tm, e.tintas ? 1 : 0, dt, 0.3);
     e.aisA = acerca(e.aisA, e.aislar ? 1 : 0, dt, 0.25);
     e.flashA *= Math.exp(-dt / 0.12);
+    // The Grid: destacados (suben rápido, bajan suave), estela del eco y fin del viaje
+    var destMax = 0;
+    for (k = 0; k < N_ESC; k++) {
+        e.dest[k] = acerca(e.dest[k], t < e.destHasta[k] ? 1 : 0, dt, t < e.destHasta[k] ? 0.12 : 0.5);
+        destMax = Math.max(destMax, e.dest[k]);
+    }
+    if (e.grid.viaje && t > e.grid.viajeHasta) { terminarViaje(); informar(); }
     e.registro *= Math.exp(-dt / 0.35);
     for (i = 0; i < FX.length; i++) {
         var f = e.fx[FX[i]];
@@ -760,6 +873,16 @@ function bang() {
     var fBeat = beats - Math.floor(beats);
     var fCompas = beats / 4 - Math.floor(beats / 4);
     var pulso = Math.exp(-fBeat * 5);
+    // The Grid: compás al servidor (solo avanza; un tap que reinicia el pulso no cuenta como compás)
+    var bi = Math.floor(beats / 4);
+    if (e.grid.barIdx === null || bi < e.grid.barIdx) e.grid.barIdx = bi;
+    else if (bi > e.grid.barIdx) {
+        e.grid.barIdx = bi; e.grid.barN++;
+        gridSalida("/show/bar", e.grid.barN);
+        if (e.grid.barN % 4 === 1) gridSalida("/show/song", actual + 1);   // por si el servidor se reinició
+    }
+    e.ecoPulso *= Math.exp(-dt * e.bpm / 60 / 4);   // se va en ~2 compases
+    if (e.ecoPulso < 0.03) e.ecoPulso = 0;
     var vel = Math.pow(2, (ajV("general", 0) - 0.5) * 2);   // velocidad general: ×0.5 … ×2 (foco General, K6)
     var viaje = suave(KB[4]);
 
@@ -824,6 +947,10 @@ function bang() {
         if (c.figura) { du += MX * 0.3; dv += MY * 0.3; }
         if (k === 0) esc = Math.max(esc, 1 + 2.2 * (Math.abs(du) + Math.abs(dv))); // el fondo nunca deja orillas
 
+        // The Grid: el destacado crece y brilla; lo demás se apaga un poco (sin volverse transparente)
+        var dk = e.dest[k];
+        esc *= 1 + 0.07 * dk;
+        br *= (1 + 0.35 * dk) * (1 - 0.35 * destMax * (1 - dk));
         if (!c.figura && k > 0) a *= 1 - 0.85 * e.aisA;
         if (!c.figura && k === 0) br *= 1 - 0.6 * e.aisA;   // se oscurece sin volverse transparente (nada de negro)
         a *= 1 - e.tm;
@@ -886,7 +1013,7 @@ function bang() {
 
     // --- eco dub (A-K6) y túnel (B6): el cuadro anterior encima, más grande y girando
     var tun = cant("tunel");
-    var eco = Math.max(KA[5], 0.75 * tun);   // túnel: estela legible, sin volverse mancha
+    var eco = Math.max(KA[5], 0.75 * tun, 0.7 * e.ecoPulso);   // + estela de la amarilla 3 (The Grid)   // túnel: estela legible, sin volverse mancha
     if (eco > 0.01) {
         // feedback: cada cuadro gira y agranda un poco el ANTERIOR; la espiral sale de la recursión.
         // (un ángulo acumulado giraría el cuadro completo y dejaría ver las esquinas del marco)

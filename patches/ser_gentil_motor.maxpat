@@ -27,7 +27,7 @@
   "gridsnaponopen": 1,
   "toolbarvisible": 1,
   "boxanimatetime": 200,
-  "description": "Ser Gentil — motor de visuales v0.4",
+  "description": "Ser Gentil — motor de visuales v0.5 · The Grid",
   "digest": "",
   "tags": "",
   "style": "",
@@ -438,7 +438,7 @@
    {
     "box": {
      "maxclass": "comment",
-     "text": "Ser Gentil — motor de visuales v0.4",
+     "text": "Ser Gentil — motor de visuales v0.5 · The Grid",
      "patching_rect": [
       30,
       4,
@@ -529,8 +529,9 @@
      ],
      "id": "obj-10",
      "numinlets": 1,
-     "numoutlets": 27,
+     "numoutlets": 28,
      "outlettype": [
+      "",
       "",
       "",
       "",
@@ -3083,7 +3084,7 @@
    {
     "box": {
      "maxclass": "newobj",
-     "text": "route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa",
+     "text": "route dialA dialB ledA ledB titulo guion banco panelA panelB efectos paleta swatch beat status menu cortauto entauto previa foco tomar lados logocapa grid",
      "patching_rect": [
       1700,
       70,
@@ -3092,8 +3093,9 @@
      ],
      "id": "obj-130",
      "numinlets": 1,
-     "numoutlets": 23,
+     "numoutlets": 24,
      "outlettype": [
+      "",
       "",
       "",
       "",
@@ -8692,7 +8694,202 @@
    {
     "box": {
      "maxclass": "comment",
-     "text": "CÓMO USAR\nAntes: en la raíz del repo  python3 tools/assets.py pull. Abre este patch desde patches/ (busca motor.js y fx_sergentil.jxs aquí).\nBanco A (luz verde) = la escena de cada canción. Banco B (luz roja) = el viaje: efectos, virar, logo. Negro, Segura y Master, iguales en ambos.\nPerillas: mandan en cuanto se mueven (suave). 'tomar perillas' = esperan a pasar por su valor, como en v0.3.\nFOCO: el último efecto que encendiste (o el logo). B-K6 y B-K7 son sus ajustes; la barra amarilla dice cuáles. g = General.\nViaje (B · K5) sube todos los efectos a la vez. B3 + B4 juntos = Prisma · B5 + B6 = Recorrido. Tap tempo (A7) marca el pulso.\nDetalle: docs/operacion.md · Ensayo: docs/ensayo_v0.4.md",
+     "text": "▼ THE GRID: toques del público (Grid Server → OSC :9000) → js · compás y canción del js → Grid Server :9100",
+     "patching_rect": [
+      700,
+      650,
+      620,
+      20
+     ],
+     "fontsize": 12.0,
+     "linecount": 1,
+     "fontface": 1,
+     "textcolor": [
+      0.9,
+      0.55,
+      0.1,
+      1.0
+     ],
+     "id": "obj-362",
+     "numinlets": 1,
+     "numoutlets": 0,
+     "outlettype": []
+    }
+   },
+   {
+    "box": {
+     "maxclass": "newobj",
+     "text": "udpreceive 9000",
+     "patching_rect": [
+      700,
+      680,
+      121,
+      22
+     ],
+     "id": "obj-363",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ]
+    }
+   },
+   {
+    "box": {
+     "maxclass": "newobj",
+     "text": "udpsend 192.168.1.10 9100",
+     "patching_rect": [
+      900,
+      740,
+      180,
+      22
+     ],
+     "id": "obj-364",
+     "numinlets": 1,
+     "numoutlets": 0,
+     "outlettype": []
+    }
+   },
+   {
+    "box": {
+     "maxclass": "message",
+     "text": "host 192.168.1.10",
+     "patching_rect": [
+      900,
+      710,
+      133,
+      22
+     ],
+     "id": "obj-365",
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      1060.0,
+      722.0,
+      140.0,
+      22.0
+     ],
+     "hint": "IP de la Linux Mint (la que corre el Grid Server). Edítala con doble clic y dale clic."
+    }
+   },
+   {
+    "box": {
+     "maxclass": "toggle",
+     "patching_rect": [
+      700,
+      740,
+      18,
+      18
+     ],
+     "id": "obj-366",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      942.0,
+      724.0,
+      18.0,
+      18.0
+     ],
+     "hint": "Encendido: los toques del público mueven la escena y el motor manda el compás (tap tempo) y la canción al Grid Server."
+    }
+   },
+   {
+    "box": {
+     "maxclass": "newobj",
+     "text": "prepend grid",
+     "patching_rect": [
+      730,
+      740,
+      100,
+      22
+     ],
+     "id": "obj-367",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ]
+    }
+   },
+   {
+    "box": {
+     "maxclass": "newobj",
+     "text": "prepend set",
+     "patching_rect": [
+      820,
+      770,
+      110,
+      22
+     ],
+     "id": "obj-368",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ]
+    }
+   },
+   {
+    "box": {
+     "maxclass": "comment",
+     "text": "The Grid → IP Linux Mint:",
+     "patching_rect": [
+      760,
+      740,
+      120,
+      20
+     ],
+     "fontsize": 9.0,
+     "linecount": 1,
+     "id": "obj-369",
+     "numinlets": 1,
+     "numoutlets": 0,
+     "outlettype": [],
+     "presentation": 1,
+     "presentation_rect": [
+      962.0,
+      724.0,
+      100.0,
+      20.0
+     ]
+    }
+   },
+   {
+    "box": {
+     "maxclass": "comment",
+     "text": "No abras grid-router.maxpat en esta misma Mac: los dos escuchan el puerto 9000. Contrato: /grid/visual|fx|vote/1-3 entra · /show/bar y /show/song salen. Detalle en docs/the_grid.md",
+     "patching_rect": [
+      700,
+      800,
+      420,
+      20
+     ],
+     "fontsize": 12.0,
+     "linecount": 1,
+     "textcolor": [
+      0.72,
+      0.72,
+      0.72,
+      1.0
+     ],
+     "id": "obj-370",
+     "numinlets": 1,
+     "numoutlets": 0,
+     "outlettype": []
+    }
+   },
+   {
+    "box": {
+     "maxclass": "comment",
+     "text": "CÓMO USAR\nAntes: en la raíz del repo  python3 tools/assets.py pull. Abre este patch desde patches/ (busca motor.js y fx_sergentil.jxs aquí).\nBanco A (luz verde) = la escena de cada canción. Banco B (luz roja) = el viaje: efectos, virar, logo. Negro, Segura y Master, iguales en ambos.\nPerillas: mandan en cuanto se mueven (suave). 'tomar perillas' = esperan a pasar por su valor, como en v0.3.\nFOCO: el último efecto que encendiste (o el logo). B-K6 y B-K7 son sus ajustes; la barra amarilla dice cuáles. g = General.\nViaje (B · K5) sube todos los efectos a la vez. B3 + B4 juntos = Prisma · B5 + B6 = Recorrido. Tap tempo (A7) marca el pulso.\nThe Grid (técnico): celulares → verde destaca un personaje · amarilla golpe al compás · roja viaje de 16 compases. Tap tempo = compás. docs/the_grid.md\nDetalle: docs/operacion.md · Ensayo: docs/ensayo_v0.4.md",
      "patching_rect": [
       1700,
       1200,
@@ -8700,8 +8897,8 @@
       126
      ],
      "fontsize": 11.0,
-     "linecount": 7,
-     "id": "obj-362",
+     "linecount": 8,
+     "id": "obj-371",
      "numinlets": 1,
      "numoutlets": 0,
      "outlettype": [],
@@ -12360,6 +12557,90 @@
      ],
      "destination": [
       "obj-358",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-363",
+      0
+     ],
+     "destination": [
+      "obj-10",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-10",
+      27
+     ],
+     "destination": [
+      "obj-364",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-365",
+      0
+     ],
+     "destination": [
+      "obj-364",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-366",
+      0
+     ],
+     "destination": [
+      "obj-367",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-367",
+      0
+     ],
+     "destination": [
+      "obj-10",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-130",
+      22
+     ],
+     "destination": [
+      "obj-368",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-368",
+      0
+     ],
+     "destination": [
+      "obj-366",
       0
      ]
     }

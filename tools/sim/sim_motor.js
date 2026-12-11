@@ -18,7 +18,7 @@ const ctx = { File, post: (s) => process.stdout.write('[post] ' + s),
                          if (o < 0 || o >= ctx.outlets) errores.push('outlet fuera de rango ' + o);
                          salidas.push([o].concat(a.flat())); },
   patcher: { filepath: raiz + '/patches/ser_gentil_motor.maxpat' }, Date: class { getTime() { return T; } }, Math, JSON, messagename: '' };
-ctx.outlets = 27;
+ctx.outlets = 28;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(raiz + '/patches/motor.js', 'utf8'), ctx);
 cargando = false;
@@ -178,6 +178,50 @@ call('key', 118); correr(2);
 call('note', 37, 100, 1); correr(1.5);
 ok(ev('estado.foco') === 'general' && ev('AJ.ondas[0]') === 0.5 && ev('AJ.logo[0]') === 0 && ev('AJ.general[1]') === 0,
    'Segura: foco General y todos los ajustes a su valor base');
+
+// --- THE GRID (v0.5): toques del público por OSC, compás y canción hacia el servidor
+const grid = (sel) => salidas.filter(x => x[0] === 27 && x[1] === sel).map(x => x[2]);
+ok(grid('/show/song')[0] === 1, 'al iniciar avisa la canción 1 al servidor');
+const bars = grid('/show/bar');
+ok(bars.length > 5 && bars.every((b, i) => b === i + 1), 'compás al servidor: 1, 2, 3… sin saltos (' + bars.length + ' compases)');
+const nb = bars.length;
+for (let i = 0; i < 4; i++) { call('note', 42, 100, 1); T += 500; call('bang'); }   // tap a 120 bpm
+correr(10);
+const bars2 = grid('/show/bar');
+ok(bars2.every((b, i) => b === i + 1) && bars2.length - nb >= 4 && bars2.length - nb <= 6,
+   'un tap que reinicia el pulso no hace retroceder ni brincar el compás (+' + (bars2.length - nb) + ' en 10 s a 120)');
+call('cancion', 0); correr(4);
+ok(grid('/show/song').slice(-1)[0] === 1, 'cambio a Densidad: avisa la canción 1');
+call('/grid/visual/1', 1); correr(0.6);                 // Densidad: verde 1 = mujer (capa 5)
+ok(ev('estado.dest[5]') > 0.9 && ev('estado.dest[4]') < 0.01, 'verde 1 destaca a la mujer de Densidad');
+const cm = ultimo(5, 'color'), cp = ultimo(4, 'color');
+ok(cm && cp && cm[3] > cp[3], 'la mujer brilla más que el perro (' + (cm && cm[3]) + ' > ' + (cp && cp[3]) + ')');
+correr(4); ok(ev('estado.dest[5]') < 0.1, 'el destacado se va solo (~2.5 s)');
+call('/grid/fx/1', 1); ok(ev('estado.flashA') > 0.6 && ev('estado.destHasta[3]') > 0, 'amarilla 1: flash + destaca la ola oscura');
+call('/grid/fx/3', 1); correr(0.2);
+ok(ultimo(13, 'enable')[2] === 1, 'amarilla 3: estela de eco dub');
+correr(8); ok(ultimo(13, 'enable')[2] === 0, 'la estela se va en ~2 compases');
+call('/grid/vote/1', 1);
+ok(ev('estado.fx.caleido.on') && ev('estado.foco') === 'caleido', 'roja 1 (ganó): caleidoscopio');
+call('/grid/vote/3', 1);
+ok(!ev('estado.fx.caleido.on') && ev('estado.fx.tunel.on'), 'otro ganador: sale el caleido, entra el túnel');
+correr(16 * 4 * 60 / ev('estado.bpm') - 1); ok(ev('estado.fx.tunel.on'), 'el viaje sigue antes de 16 compases');
+correr(2); ok(!ev('estado.fx.tunel.on') && ev('estado.grid.viaje') === null, 'a los 16 compases el viaje se apaga solo');
+call('/grid/vote/2', 1); call('/grid/lock/vote', 1);
+ok(!ev('estado.fx.ondas.on'), 'el operador bloquea la roja: el viaje termina');
+call('/grid/lock/vote', 0);
+call('cancion', 1); correr(3);
+ok(grid('/show/song').slice(-1)[0] === 2, 'cambio de canción: avisa la canción 2');
+call('/grid/visual/1', 1); correr(0.5);                 // Mi raíz: verde 1 = perro (capa 5)
+ok(ev('estado.dest[5]') > 0.9, 'en Mi raíz la verde 1 destaca al perro');
+call('/grid/fx/3', 1); correr(0.5);                     // celda sin capa: solo el golpe, sin error
+ok(ev('estado.ecoPulso') > 0.5, 'celda sin capa: solo el golpe');
+call('/grid/raro/1', 1);
+call('grid', 0); const antes = salidas.length; const nbar = grid('/show/bar').length;
+call('/grid/visual/2', 1); correr(8);
+ok(grid('/show/bar').length === nbar && ev('estado.destHasta[2]') === 0, 'The Grid apagado: no recibe toques ni manda compás');
+call('grid', 1); ok(grid('/show/song').slice(-1)[0] === 2, 'al encenderlo vuelve a avisar la canción');
+call('cancion', 0); correr(3);
 
 // --- aprender (24 pasos)
 call('aprender');
