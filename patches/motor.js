@@ -682,7 +682,11 @@ function anything() {
 }
 
 // ---------------------------------------------------------------- THE GRID (v0.5)
-function gridSalida(dir, n) { if (estado.grid.on) outlet(O_GRID, dir, n); }
+function gridSalida(dir, n) {
+    if (!estado.grid.on) return;
+    outlet(O_GRID, dir, n);
+    if (dir === "/show/song" || n <= 2) post("THE GRID → " + dir + " " + n + " (al Grid Server)\n");
+}
 function grid(v) {
     var g = estado.grid;
     g.on = v ? true : false;
@@ -718,6 +722,9 @@ function terminarViaje() {
 function gridOSC(dir, v) {
     var g = estado.grid, partes = dir.split("/");    // ["", "grid", col, n]
     var col = partes[2], n = Math.floor(Number(partes[3]));
+    // diagnóstico: cada toque que llega se ve en la Max Console
+    post("THE GRID ← " + dir + " " + v + (g.on ? "" : "  (ignorado: The Grid apagado)") +
+         (actual < 0 ? "  (ignorado: sin canción cargada)" : "") + "\n");
     if (!g.on || actual < 0) return;
     if (col === "lock") {
         g.lock[partes[3]] = v ? true : false;
